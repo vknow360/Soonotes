@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "title": "Network Layer: the journey of a packet",
+  "instructions": "Explain for a college student revising for exams. Use simple English, short explanations, useful diagrams, and memory tricks. Hinglish in Latin letters is welcome when requested. Do not invent facts or numerical data; clearly label illustrative examples.",
+  "style": { "fontSize": 17, "ink": "#183d80", "highlight": "#ffe69a", "accent": "#bb447e" },
+  "sections": [
+    { "id": "basics", "title": "01 / The big idea", "blocks": [
+      { "id": "intro", "type": "paragraph", "width": "column", "text": "Think of the network layer as the postal service of the Internet. It carries packets across interconnected networks, from a source host to a destination host." },
+      { "id": "jobs", "type": "list", "width": "column", "ordered": false, "items": ["Addressing identifies where a packet should go.", "Routing chooses a path through the network.", "Forwarding moves a packet to its next hop."] },
+      { "id": "trick", "type": "callout", "width": "column", "kind": "mnemonic", "title": "Remember: A → R → F", "text": "Address, Route, Forward. Pehle address dekho, phir rasta chuno, phir packet aage bhejo." },
+      { "id": "hops", "type": "diagram", "width": "full", "direction": "RIGHT", "nodes": [ { "id": "h1", "label": "Source host", "shape": "box" }, { "id": "r1", "label": "Router A", "shape": "ellipse" }, { "id": "r2", "label": "Router B", "shape": "ellipse" }, { "id": "h2", "label": "Destination", "shape": "box" } ], "edges": [ { "id": "e1", "source": "h1", "target": "r1", "label": "packet" }, { "id": "e2", "source": "r1", "target": "r2", "label": "next hop" }, { "id": "e3", "source": "r2", "target": "h2", "label": "delivery" } ] }
+    ] },
+    { "id": "switching", "title": "02 / Store and forward", "blocks": [
+      { "id": "process", "type": "steps", "width": "column", "items": ["Receive the whole packet at a router.", "Read its destination and consult the forwarding table.", "Send it over the selected outgoing link."] },
+      { "id": "formula", "type": "equation", "width": "column", "text": "d_{trans} = \\frac{L}{R}" },
+      { "id": "units", "type": "paragraph", "width": "column", "text": "Transmission delay = packet length L (bits) divided by link rate R (bits/second). This does not include propagation, processing, or queueing delays." },
+      { "id": "compare", "type": "table", "width": "full", "headers": ["Concept", "Question it answers", "Useful distinction"], "rows": [["Routing", "Which path should a packet take?", "Network-wide path selection"], ["Forwarding", "Which output link should this packet use?", "Local action at a router"], ["Congestion", "What happens when demand exceeds capacity?", "Queues grow; packets may be dropped"]] },
+      { "id": "plot", "type": "chart", "width": "column", "kind": "bar", "title": "Illustrative link rates", "xLabel": "Link", "yLabel": "Mbps", "points": [{ "label": "A", "x": 1, "y": 10 }, { "label": "B", "x": 2, "y": 25 }, { "label": "C", "x": 3, "y": 40 }] },
+      { "id": "exam", "type": "callout", "width": "column", "kind": "tip", "title": "Exam checkpoint", "text": "Can you explain routing versus forwarding with one example? IP itself is best-effort: delivery is not guaranteed." }
+    ] }
+  ]
+}

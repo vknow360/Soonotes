@@ -1,0 +1,9 @@
+/node_modules/
+/dist/
+/build/
+/test-results/
+/playwright-report/
+*.log
+*.tsbuildinfo
+*.soonotes.json
+!examples/*.soonotes.json

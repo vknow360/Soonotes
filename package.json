@@ -1,0 +1,33 @@
+{
+  "name": "soonotes",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -b && vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "desktop:build": "npm run build && go build -tags production -trimpath -ldflags=\"-H windowsgui -s -w\" -o build/bin/Soonotes.exe .",
+    "package:windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1"
+  },
+  "dependencies": {
+    "@lucide/svelte": "^1.91.0",
+    "@wailsio/runtime": "3.1.0",
+    "ajv": "8.20.0",
+    "elkjs": "0.12.2",
+    "jspdf": "4.2.1",
+    "mathjax-full": "3.2.2",
+    "svg2pdf.js": "2.9.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "26.6.12",
+    "pdfjs-dist": "6.5.438",
+    "svelte": "^5.61.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.3",
+    "vitest": "5.1.2"
+  }
+}
