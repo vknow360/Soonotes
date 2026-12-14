@@ -1,48 +1,89 @@
+<div align="center">
+
+<img src="src/assets/icon.png" width="88" alt="Soonotes icon" />
+
 # Soonotes
+### Handwritten-Style Study Notes on Crisp A4 Landscape Pages
+**A local-first Windows desktop studio built with Go, Wails v3, Svelte 5, and TypeScript**
 
-**Handwritten-style study notes on A4 landscape pages, rendered and exported locally on Windows.**
+[![Go Version](https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat&logo=go)](https://go.dev/)
+[![Wails v3](https://img.shields.io/badge/Framework-Wails%20v3-DF1A29?style=flat)](https://v3.wails.io/)
+[![Svelte 5](https://img.shields.io/badge/UI-Svelte%205-FF3E00?style=flat&logo=svelte&logoColor=white)](https://svelte.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?style=flat&logo=windows)](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-[![Go](https://img.shields.io/badge/Go-1.26-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev/)
-[![Wails](https://img.shields.io/badge/Wails-v3-DF0000?style=for-the-badge&logo=go&logoColor=white)](https://v3.wails.io/)
-[![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?style=for-the-badge&logo=svelte&logoColor=white)](https://svelte.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
-[![Platform](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge)](LICENSE)
-
-Built with **Go**, **Wails v3**, **Svelte 5**, and **TypeScript**, Soonotes turns structured JSON or AI-generated outlines into clean, paginated A4 study sheets with diagrams, charts, tables, and TeX equations.
+</div>
 
 ---
 
-## Key Features
+## 📖 Overview
 
-- **Focus Studio Workspace**: Windows 11 Fluent-inspired interface with collapsible Outline/Style sidebars, a wide A4 study desk with Fit/zoom controls, and a contextual live-editing **Block Editor**.
-- **Live Editing & Undo Grouping**: Edits in the inspector or Page Style panel update the preview immediately with debounced Undo/Redo history (`Ctrl+Z` / `Ctrl+Y`).
-- **4 Bundled Handwriting Fonts**: Switch between **Kalam**, **Patrick Hand**, **Architects Daughter**, and **Indie Flower**—embedded directly for offline preview and export.
+**Soonotes** is a lightweight, offline-capable Windows desktop app that turns structured JSON or AI-generated outlines into clean, handwritten-style A4 landscape study sheets.
+
+Instead of wrestling with page breaks, diagram alignment, or math formatting in a word processor, Soonotes automatically lays out text, lists, worked steps, callouts, repeating-header tables, node-edge diagrams, charts, and TeX equations onto crisp A4 pages—ready to preview live and export as selectable-text PDFs or 300-DPI-equivalent PNGs.
+
+---
+
+## ✨ Key Capabilities
+
+- **Focus Studio Workspace**: Windows 11 Fluent-inspired UI with collapsible Outline/Style sidebars, a wide A4 study desk with Fit/zoom controls, and a contextual **Block Editor** that opens when a block is selected.
+- **Live Editing & Smart Undo**: Edits update the A4 preview immediately with debounced Undo/Redo grouping (`Ctrl+Z` / `Ctrl+Y`).
+- **4 Bundled Handwriting Fonts**: Switch between **Kalam**, **Patrick Hand**, **Architects Daughter**, and **Indie Flower**—embedded locally for both preview and export.
 - **Rich Academic Blocks**:
-  - Text, headings, bulleted/numbered lists, worked steps, and callouts (`tip`, `mnemonic`, `warning`, `key`)
-  - Automatically paginated tables with repeating headers
-  - Node-edge diagrams (laid out via `elkjs`)
+  - Paragraphs, headings, bulleted/numbered lists, worked steps, and callouts (`tip`, `mnemonic`, `warning`, `key`)
+  - Auto-paginated tables with repeating headers across pages
+  - Node-edge diagrams laid out automatically via `elkjs`
   - Bar, line, scatter, and pie charts
-  - Display TeX equations (rendered via `mathjax-full`)
+  - Display TeX equations typeset via `mathjax-full`
 - **Multi-Format Local Export**:
   - **PDF document**: Selectable body text with vector visuals
-  - **PNG pages**: High-resolution `3508 × 2480` (300 DPI equivalent) page images
+  - **PNG pages**: High-resolution `3508 × 2480` page images
   - **Image PDF**: Faithful rasterized PDF fallback
 - **Bring Your Own AI or JSON**:
-  - **Import JSON**: Paste or load `.soonotes.json` documents, inspect the shared schema, or copy the ready-to-use AI prompt + schema.
-  - **OpenAI-Compatible Generation**: Configure any OpenAI-compatible Chat Completions endpoint (`baseURL`, `model`, optional JSON mode). Requests are cancellable and never trigger automatic paid retries.
+  - **Import JSON**: Paste or load `.soonotes.json` documents, view the shared schema, or copy the AI prompt + schema in one click.
+  - **OpenAI-Compatible Generation**: Connect any OpenAI-compatible Chat Completions endpoint (`baseURL`, `model`, optional JSON mode). Requests are cancellable with zero automatic paid retries.
 
 ---
 
-## Quick Start
+## 🔄 Document & Export Pipeline
+
+```mermaid
+flowchart LR
+    A["💡 Topic / AI Prompt<br/>or .soonotes.json"] --> B["✅ Schema Validation<br/>(Go + Ajv)"]
+    B --> C["📐 Layout & Pagination<br/>(ELK + MathJax + Columns)"]
+    C --> D["📄 Live A4 SVG Preview<br/>(Focus Studio)"]
+    D --> E["📤 Local Export<br/>(Vector PDF / 300 DPI PNG)"]
+
+    style A fill:#0284c7,color:#fff
+    style B fill:#059669,color:#fff
+    style C fill:#7c3aed,color:#fff
+    style D fill:#0067c0,color:#fff
+    style E fill:#16a34a,color:#fff
+```
+
+---
+
+## ⌨️ Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+S` | Save project (`.soonotes.json`) |
+| `Ctrl+Shift+S` | Save a copy |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo (outside text inputs) |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom canvas in / out / reset to Fit (`100%`) |
+| `Esc` | Close active dropdown or modal |
+
+---
+
+## 🛠️ Building from Source
 
 ### Prerequisites
+- **OS**: Windows 10 or 11 (x64) with [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (preinstalled on most Windows 11 systems)
+- **Go**: `1.26.5+` ([go.dev](https://go.dev/))
+- **Node.js**: `24+` with `npm`
 
-- **OS**: Windows 10/11 (x64) with [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (preinstalled on most Windows 11 systems)
-- **Build tools**: Go `1.26.5+`, Node.js `24+`, npm
-
-### Build & Run
+### Build & Run Desktop App
 
 ```powershell
 npm.cmd ci
@@ -51,7 +92,7 @@ npm.cmd run desktop:build
 .\build\bin\Soonotes.exe
 ```
 
-To create a portable Windows `.zip` bundle (executable, `README.md`, example notebook, and third-party license notices) in `build\Soonotes-windows-x64.zip`:
+To package a portable Windows `.zip` release (`Soonotes.exe`, `README.md`, example notebook, and third-party notices) at `build\Soonotes-windows-x64.zip`:
 
 ```powershell
 npm.cmd run package:windows
@@ -63,23 +104,12 @@ npm.cmd run package:windows
 npm.cmd run dev
 ```
 
-> **Note:** The browser preview (`127.0.0.1`) supports rendering, live editing, JSON import/export, and file downloads. Native file dialogs, Windows Credential Manager, and direct AI requests require the desktop executable.
+> [!NOTE]
+> The browser preview (`127.0.0.1`) supports rendering, live editing, JSON import/export, and file downloads. Native file dialogs, Windows Credential Manager, and direct AI requests require the desktop executable (`Soonotes.exe`).
 
 ---
 
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+S` | Save project (`.soonotes.json`) |
-| `Ctrl+Shift+S` | Save a copy |
-| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo (outside text inputs) |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom canvas in / out / reset to Fit (100%) |
-| `Esc` | Close active dropdown or modal |
-
----
-
-## Project Structure
+## 📁 Project Structure
 
 ```text
 ├── main.go                     # Wails v3 application & window configuration
@@ -108,16 +138,16 @@ npm.cmd run dev
 
 ---
 
-## Data, Privacy & Security
+## 🔒 Data, Privacy & Security
 
-- **Local-First**: All layout, SVG rendering, PNG rasterization, and PDF generation run locally on your device with zero telemetry, accounts, or cloud sync.
-- **Credential Storage**: AI provider API keys are stored in **Windows Credential Manager** under the `Soonotes` service and never written into `.soonotes.json` project files.
-- **App Data**: Provider settings (without keys), the unsaved-edits recovery file (`recovery.soonotes.json`), and the WebView2 profile are stored in `%APPDATA%\Soonotes`.
+- **Local-First**: All layout, SVG rendering, PNG rasterization, and PDF generation run locally on your device—no accounts, telemetry, or cloud sync.
+- **Credential Storage**: AI provider API keys are stored in **Windows Credential Manager** under the `Soonotes` service and are never written into `.soonotes.json` files.
+- **App Data**: Provider settings (without keys), unsaved-edits recovery (`recovery.soonotes.json`), and the WebView2 profile live in `%APPDATA%\Soonotes`.
 - **Safe Rendering**: Document text is escaped before SVG generation; imported JSON cannot inject scripts, external assets, or arbitrary HTML/SVG. Project and AI payloads are capped at 5 MB.
 
 ---
 
-## Testing
+## 🧪 Testing
 
 ```powershell
 # Frontend unit tests (Vitest)
@@ -140,8 +170,7 @@ node scripts/native-smoke.mjs
 
 ---
 
-## License
+## ⚖️ License
 
-Licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE).
-
-Bundled handwriting fonts (`Kalam`, `Patrick Hand`, `Architects Daughter`, and `Indie Flower`) are distributed under the SIL Open Font License — see [OFL.txt](src/assets/fonts/OFL.txt).
+- **License**: Released under the [Apache License 2.0](LICENSE).
+- **Bundled Fonts**: `Kalam`, `Patrick Hand`, `Architects Daughter`, and `Indie Flower` are distributed under the SIL Open Font License ([OFL.txt](src/assets/fonts/OFL.txt)).

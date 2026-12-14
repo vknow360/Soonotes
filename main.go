@@ -12,6 +12,9 @@ import (
 //go:embed all:dist
 var assets embed.FS
 
+//go:embed src/assets/icon.png
+var appIcon []byte
+
 func main() {
 	service, err := newService()
 	if err != nil {
@@ -26,6 +29,7 @@ func main() {
 	}
 	app := application.New(application.Options{
 		Name: "Soonotes", Description: "Handwritten study notes, thoughtfully laid out.",
+		Icon:     appIcon,
 		Services: []application.Service{application.NewService(service)},
 		Windows:  windowsOptions,
 		Assets:   application.AssetOptions{Handler: application.BundledAssetFileServer(assets)},
