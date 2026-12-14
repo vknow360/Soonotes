@@ -1,48 +1,50 @@
-<script lang="ts">
+<script>
+  import { untrack } from 'svelte';
   import { Check, Code2, Copy, LoaderCircle, Settings2, Sparkles, X } from '@lucide/svelte';
   import example from '../../examples/network.soonotes.json';
-  import { type Project, externalPrompt, parseProject, schema } from '../model';
-  import { backend, isDesktop, type Provider } from '../bridge';
+  /**
+   * @typedef {import('../model.js').Project} Project
+   */
 
-  let {
-    modal = $bindable(),
-    project,
-    provider = $bindable(),
-    apiKey = $bindable(),
-    topic = $bindable(),
-    instructions = $bindable(),
-    jsonDraft = $bindable(),
-    generating,
-    error,
-    copied,
-    onClose,
-    onCopy,
-    onReplace,
-    onSaveInstructions,
-    onGenerate,
-    onCancelGenerate,
-    onStatus,
-    onFail,
-  }: {
-    modal: 'import' | 'generate' | 'settings' | null;
-    project: Project;
-    provider: Provider;
-    apiKey: string;
-    topic: string;
-    instructions: string;
-    jsonDraft: string;
-    generating: boolean;
-    error: string;
-    copied: boolean;
-    onClose: () => void;
-    onCopy: (value: string) => void;
-    onReplace: (next: Project) => Promise<void>;
-    onSaveInstructions: (instructions: string) => void;
-    onGenerate: () => void;
-    onCancelGenerate: () => void;
-    onStatus: (text: string) => void;
-    onFail: (e: unknown) => void;
-  } = $props();
+  import { externalPrompt, parseProject, schema } from '../model.js';
+  /**
+   * @typedef {import('../bridge.js').Provider} Provider
+   */
+
+  import { backend, isDesktop } from '../bridge.js';
+  /**
+   * @type {{
+      settingsSaving: boolean;
+      modal: 'import' | 'generate' | 'settings' | null;
+      project: Project;
+      provider: Provider;
+      apiKey: string;
+      topic: string;
+      instructions: string;
+      jsonDraft: string;
+      generating: boolean;
+      error: string;
+      copied: boolean;
+      onClose: () => void;
+      onCopy: (value: string) => void;
+      onReplace: (next: Project) => Promise<void>;
+      onSaveInstructions: (instructions: string) => void;
+      onGenerate: () => void;
+      onCancelGenerate: () => void;
+      onStatus: (text: string) => void;
+      onFail: (e: unknown) => void;
+    }}
+   */
+  let { modal = $bindable(), settingsSaving = $bindable(false), project, provider = $bindable(), apiKey = $bindable(), topic = $bindable(), instructions = $bindable(), jsonDraft = $bindable(), generating, error, copied, onClose, onCopy, onReplace, onSaveInstructions, onGenerate, onCancelGenerate, onStatus, onFail, } = $props();
+  /** @type {Provider} */
+  let providerDraft = $state(untrack(() => ({ ...provider })));
+  $effect(() => {
+      if (modal === 'settings') {
+          providerDraft = untrack(() => ({ ...$state.snapshot(provider) }));
+          apiKey = '';
+      }
+  });
+  let hasSavedKey = $derived(provider.hasKey && providerDraft.baseURL.trim().replace(/\/+$/, '') === provider.baseURL.trim().replace(/\/+$/, ''));
 </script>
 
 {#if modal}
@@ -50,7 +52,7 @@
   <div
     class="modal-backdrop"
     onclick={e => {
-      if (e.target === e.currentTarget && !generating) onClose();
+      if (e.target === e.currentTarget && !generating && !settingsSaving) onClose();
     }}
   >
     <div role="dialog" aria-modal="true" aria-labelledby="modal-title" class="modal {modal === 'import' ? 'wide' : ''}">
@@ -64,7 +66,7 @@
             <Code2 />
           {/if}
         </div>
-        <button aria-label="Close dialog" disabled={generating} onclick={onClose}>
+        <button aria-label="Close dialog" disabled={generating || settingsSaving} onclick={onClose}>
           <X size={20} />
         </button>
       </div>
@@ -136,16 +138,18 @@
         <form
           onsubmit={async e => {
             e.preventDefault();
+            if (settingsSaving) return;
+            settingsSaving = true;
             try {
               if (!isDesktop()) throw new Error('Open the Windows app to securely configure your API connection.');
-              await backend.saveProvider($state.snapshot(provider), apiKey);
+              await backend.saveProvider($state.snapshot(providerDraft), apiKey);
               provider = await backend.provider();
               apiKey = '';
               modal = null;
               onStatus('AI connection saved securely');
             } catch (err) {
               onFail(err);
-            }
+            } finally { settingsSaving = false; }
           }}
         >
           <label>
@@ -153,8 +157,9 @@
             <input
               required
               type="url"
-              value={provider.baseURL}
-              oninput={e => (provider = { ...provider, baseURL: e.currentTarget.value, hasKey: false })}
+              disabled={settingsSaving}
+              value={providerDraft.baseURL}
+              oninput={e => (providerDraft = { ...providerDraft, baseURL: e.currentTarget.value })}
             />
           </label>
           <label>
@@ -162,31 +167,34 @@
             <input
               required
               placeholder="Your provider’s model ID"
-              value={provider.model}
-              oninput={e => (provider = { ...provider, model: e.currentTarget.value })}
+              disabled={settingsSaving}
+              value={providerDraft.model}
+              oninput={e => (providerDraft = { ...providerDraft, model: e.currentTarget.value })}
             />
           </label>
           <label>
             API key
-            <span>{provider.hasKey ? 'A key is saved · leave blank to keep it' : 'Optional for local providers'}</span>
+            <span>{hasSavedKey ? 'A key is saved · leave blank to keep it' : 'Optional for local providers'}</span>
             <input
               type="password"
               autocomplete="off"
+              disabled={settingsSaving}
               bind:value={apiKey}
-              placeholder={provider.hasKey ? '•••••••• (stored securely)' : 'Paste your API key'}
+              placeholder={hasSavedKey ? '•••••••• (stored securely)' : 'Paste your API key'}
             />
           </label>
           <label class="check">
             <input
               type="checkbox"
-              checked={provider.structured}
-              onchange={e => (provider = { ...provider, structured: e.currentTarget.checked })}
+              disabled={settingsSaving}
+              checked={providerDraft.structured}
+              onchange={e => (providerDraft = { ...providerDraft, structured: e.currentTarget.checked })}
             />
             Request JSON mode (provider must support it)
           </label>
           <div class="modal-footer">
             <span>No automatic paid retries.</span>
-            <button type="submit" class="primary">Save connection</button>
+            <button type="submit" class="primary" disabled={settingsSaving}>{settingsSaving ? 'Saving…' : 'Save connection'}</button>
           </div>
         </form>
       {/if}

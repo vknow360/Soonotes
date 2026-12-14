@@ -1,48 +1,64 @@
-<script lang="ts">
+<script>
   import { onMount } from 'svelte';
-  import {
-    ArrowDown, ArrowUp, Check, LoaderCircle, PanelLeft, PanelRight,
-    Trash2, X, ZoomIn, ZoomOut,
-  } from '@lucide/svelte';
+  import { ArrowDown, ArrowUp, Check, LoaderCircle, PanelLeft, PanelRight, Trash2, X, ZoomIn, ZoomOut, } from '@lucide/svelte';
   import example from '../examples/network.soonotes.json';
-  import { type Block, type Project, parseProject } from './model';
-  import { renderProject, setRenderFont, type RenderResult } from './render';
-  import { exportPDF, pagePNG, setExportFont } from './export';
-  import { backend, isDesktop, type Provider } from './bridge';
+  /**
+   * @typedef {import('./model.js').Block} Block
+   */
+
+  /**
+   * @typedef {import('./model.js').Project} Project
+   */
+
+  import { parseProject } from './model.js';
+  /**
+   * @typedef {import('./render.js').RenderResult} RenderResult
+   */
+
+  import { renderProject } from './render.js';
+  import { exportPDF, pagePNG } from './export.js';
+  /**
+   * @typedef {import('./bridge.js').Provider} Provider
+   */
+
+  import { backend, isDesktop } from './bridge.js';
   import TopBar from './components/TopBar.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Page from './components/Page.svelte';
   import BlockEditor from './components/BlockEditor.svelte';
   import Modals from './components/Modals.svelte';
-
   const initial = parseProject(JSON.stringify(example));
-  const blockNames: Record<Block['type'], string> = {
-    paragraph: 'Text',
-    heading: 'Heading',
-    list: 'List',
-    steps: 'Worked steps',
-    callout: 'Callout',
-    table: 'Table',
-    diagram: 'Diagram',
-    chart: 'Chart',
-    equation: 'Equation',
+  /** @type {Record<Block['type'], string>} */
+  const blockNames = {
+      paragraph: 'Text',
+      heading: 'Heading',
+      list: 'List',
+      steps: 'Worked steps',
+      callout: 'Callout',
+      table: 'Table',
+      diagram: 'Diagram',
+      chart: 'Chart',
+      equation: 'Equation',
   };
-
-  let history = $state<{ past: Project[]; present: Project; future: Project[] }>({
-    past: [],
-    present: initial,
-    future: [],
+  /** @type {{ past: Project[]; present: Project; future: Project[] }} */
+  let history = $state({
+      past: [],
+      present: initial,
+      future: [],
   });
   let project = $derived(history.present);
   let raw = $derived(JSON.stringify(project));
   let saved = $state(JSON.stringify(initial));
   let fileName = $state('Untitled project');
   let selected = $state('intro');
-  let result = $state<RenderResult | null>(null);
+  /** @type {RenderResult | null} */
+  let result = $state(null);
   let rendering = $state(true);
-  let modal = $state<'import' | 'generate' | 'settings' | null>(null);
+  /** @type {'import' | 'generate' | 'settings' | null} */
+  let modal = $state(null);
   let jsonDraft = $state('');
-  let provider = $state<Provider>({ baseURL: 'https://api.openai.com/v1', model: '', structured: false, hasKey: false });
+  /** @type {Provider} */
+  let provider = $state({ baseURL: 'https://api.openai.com/v1', model: '', structured: false, hasKey: false });
   let apiKey = $state('');
   let topic = $state('');
   let instructions = $state(initial.instructions);
@@ -54,373 +70,439 @@
   let zoom = $state(100);
   let recovery = $state('');
   let recoveryReady = $state(false);
-  let sidebar = $state<'outline' | 'style'>('outline');
+  /** @type {'outline' | 'style'} */
+  let sidebar = $state('outline');
   let leftOpen = $state(true);
   let rightOpen = $state(false);
   let copied = $state(false);
-  let fontFamily = $state('Kalam');
-  let fontVersion = $state(0);
-  let fileInput = $state<HTMLInputElement | null>(null);
+  let fontFamily = $derived(project.style.fontFamily ?? 'Kalam');
+  /** @type {Record<string, Block>} */
+  let pendingBlocks = $state({});
+  let settingsSaving = $state(false);
+  let hasDrafts = $derived(Object.keys(pendingBlocks).length > 0);
+  /** @type {HTMLInputElement | null} */
+  let fileInput = $state(null);
   let lastLiveBlockId = '';
   let lastLiveAt = 0;
-
-  let selectedSection = $derived(
-    project.sections.find(s => s.blocks.some(b => b.id === selected)) || project.sections[0],
-  );
+  let selectedSection = $derived(project.sections.find(s => s.blocks.some(b => b.id === selected)) || project.sections[0]);
   let block = $derived(selectedSection.blocks.find(b => b.id === selected));
   let dirty = $derived(saved !== raw);
-  let aiConnected = $derived(
-    Boolean(
-      provider.model &&
-      (provider.hasKey || provider.baseURL.includes('localhost') || provider.baseURL.includes('127.0.0.1')),
-    ),
-  );
-
-  function fail(e: unknown) {
-    error = e instanceof Error ? e.message : String(e);
-    status = 'Needs your attention';
+  let aiConnected = $derived(Boolean(provider.model &&
+      (provider.hasKey || provider.baseURL.includes('localhost') || provider.baseURL.includes('127.0.0.1'))));
+  /**
+   * @param {unknown} e
+   */
+  function fail(e) {
+      error = e instanceof Error ? e.message : String(e);
+      status = 'Needs your attention';
   }
-
-  function commit(next: Project) {
-    try {
-      parseProject(JSON.stringify(next));
+  /**
+   * @param {Project} next
+   */
+  function commit(next) {
+      try {
+          parseProject(JSON.stringify(next));
+          const remainingIds = new Set(next.sections.flatMap(section => section.blocks.map(block => block.id)));
+          pendingBlocks = Object.fromEntries(Object.entries(pendingBlocks).filter(([id]) => remainingIds.has(id)));
+          lastLiveBlockId = '';
+          lastLiveAt = 0;
+          history = {
+              past: [...history.past.slice(-59), $state.snapshot(history.present)],
+              present: next,
+              future: [],
+          };
+          error = '';
+      }
+      catch (e) {
+          fail(e);
+      }
+  }
+  /**
+   * @param {string} blockId
+   * @param {(p: Project) => void} fn
+   */
+  function editLive(blockId, fn) {
+      const next = structuredClone($state.snapshot(project));
+      fn(next);
+      try {
+          parseProject(JSON.stringify(next));
+          const now = performance.now();
+          const coalesce = lastLiveBlockId === blockId && now - lastLiveAt < 450 && history.past.length > 0;
+          lastLiveBlockId = blockId;
+          lastLiveAt = now;
+          history = {
+              past: coalesce ? history.past : [...history.past.slice(-59), $state.snapshot(history.present)],
+              present: next,
+              future: [],
+          };
+          error = '';
+      }
+      catch (e) {
+          fail(e);
+      }
+  }
+  /**
+   * @param {(p: Project) => void} fn
+   */
+  function edit(fn) {
+      const next = structuredClone($state.snapshot(project));
+      fn(next);
+      commit(next);
+  }
+  function undo() {
+      if (!history.past.length)
+          return;
+      pendingBlocks = {};
       lastLiveBlockId = '';
       lastLiveAt = 0;
       history = {
-        past: [...history.past.slice(-59), $state.snapshot(history.present)],
-        present: next,
-        future: [],
+          past: history.past.slice(0, -1),
+          present: history.past.at(-1),
+          future: [history.present, ...history.future],
       };
-      error = '';
-    } catch (e) {
-      fail(e);
-    }
   }
-
-  function editLive(blockId: string, fn: (p: Project) => void) {
-    const next = structuredClone($state.snapshot(project));
-    fn(next);
-    try {
-      parseProject(JSON.stringify(next));
-      const now = performance.now();
-      const coalesce = lastLiveBlockId === blockId && now - lastLiveAt < 450 && history.past.length > 0;
-      lastLiveBlockId = blockId;
-      lastLiveAt = now;
-      history = {
-        past: coalesce ? history.past : [...history.past.slice(-59), $state.snapshot(history.present)],
-        present: next,
-        future: [],
-      };
-      error = '';
-    } catch (e) {
-      fail(e);
-    }
-  }
-
-  function edit(fn: (p: Project) => void) {
-    const next = structuredClone($state.snapshot(project));
-    fn(next);
-    commit(next);
-  }
-
-  function undo() {
-    if (!history.past.length) return;
-    lastLiveBlockId = '';
-    lastLiveAt = 0;
-    history = {
-      past: history.past.slice(0, -1),
-      present: history.past.at(-1)!,
-      future: [history.present, ...history.future],
-    };
-  }
-
   function redo() {
-    if (!history.future.length) return;
-    lastLiveBlockId = '';
-    lastLiveAt = 0;
-    history = {
-      past: [...history.past, history.present],
-      present: history.future[0],
-      future: history.future.slice(1),
-    };
+      if (!history.future.length)
+          return;
+      pendingBlocks = {};
+      lastLiveBlockId = '';
+      lastLiveAt = 0;
+      history = {
+          past: [...history.past, history.present],
+          present: history.future[0],
+          future: history.future.slice(1),
+      };
   }
-
   onMount(() => {
-    let live = true;
-    backend.provider().then(p => { if (live) provider = p; }).catch(fail);
-    backend
-      .recovery()
-      .then(r => {
-        if (!live) return;
-        if (r && r !== raw) {
-          parseProject(r);
-          recovery = r;
-        } else {
-          if (r) void backend.clearRecovery().catch(() => {});
-          recoveryReady = true;
-        }
+      let live = true;
+      backend.provider().then(p => { if (live)
+          provider = p; }).catch(fail);
+      backend
+          .recovery()
+          .then(r => {
+          if (!live)
+              return;
+          if (r && r !== raw) {
+              parseProject(r);
+              recovery = r;
+          }
+          else {
+              if (r)
+                  void backend.clearRecovery().catch(() => { });
+              recoveryReady = true;
+          }
       })
-      .catch(e => {
-        fail(e);
-        recoveryReady = true;
+          .catch(e => {
+          fail(e);
+          recoveryReady = true;
       });
-
-    function key(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        if (exportMenu) {
-          exportMenu = false;
-          return;
-        }
-        if (modal && !generating) {
-          closeModal();
-          return;
-        }
+      /**
+       * @param {KeyboardEvent} e
+       */
+      function key(e) {
+          if (e.key === 'Escape') {
+              if (exportMenu) {
+                  exportMenu = false;
+                  return;
+              }
+              if (modal && !generating) {
+                  closeModal();
+                  return;
+              }
+          }
+          if (!(e.ctrlKey || e.metaKey))
+              return;
+          const lower = e.key.toLowerCase();
+          if (lower === 's') {
+              e.preventDefault();
+              void save(e.shiftKey);
+          }
+          if (e.key === '=' || e.key === '+') {
+              e.preventDefault();
+              zoom = Math.min(160, zoom + 10);
+          }
+          if (e.key === '-') {
+              e.preventDefault();
+              zoom = Math.max(60, zoom - 10);
+          }
+          if (e.key === '0') {
+              e.preventDefault();
+              zoom = 100;
+          }
+          const input = (/** @type {HTMLElement} */
+          (e.target)).closest('input,textarea');
+          if (!input && lower === 'z') {
+              e.preventDefault();
+              if (e.shiftKey)
+                  redo();
+              else
+                  undo();
+          }
+          if (!input && lower === 'y') {
+              e.preventDefault();
+              redo();
+          }
       }
-      if (!(e.ctrlKey || e.metaKey)) return;
-      const lower = e.key.toLowerCase();
-      if (lower === 's') {
-        e.preventDefault();
-        void save(e.shiftKey);
+      /**
+       * @param {PointerEvent} e
+       */
+      function handlePointerDown(e) {
+          if (!(/** @type {HTMLElement} */
+          (e.target)).closest('.menu-anchor')) {
+              exportMenu = false;
+          }
       }
-      if (e.key === '=' || e.key === '+') {
-        e.preventDefault();
-        zoom = Math.min(160, zoom + 10);
-      }
-      if (e.key === '-') {
-        e.preventDefault();
-        zoom = Math.max(60, zoom - 10);
-      }
-      if (e.key === '0') {
-        e.preventDefault();
-        zoom = 100;
-      }
-      const input = (e.target as HTMLElement).closest('input,textarea');
-      if (!input && lower === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      }
-      if (!input && lower === 'y') {
-        e.preventDefault();
-        redo();
-      }
-    }
-    function handlePointerDown(e: PointerEvent) {
-      if (!(e.target as HTMLElement).closest('.menu-anchor')) {
-        exportMenu = false;
-      }
-    }
-    document.addEventListener('keydown', key);
-    window.addEventListener('pointerdown', handlePointerDown);
-
-    const desktop = isDesktop();
-    const blockPinch = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); };
-    const blockMiddleScroll = (e: MouseEvent) => { if (e.button === 1) e.preventDefault(); };
-    if (desktop) {
-      window.addEventListener('wheel', blockPinch, { passive: false });
-      window.addEventListener('mousedown', blockMiddleScroll);
-    }
-
-    return () => {
-      live = false;
-      document.removeEventListener('keydown', key);
-      window.removeEventListener('pointerdown', handlePointerDown);
+      document.addEventListener('keydown', key);
+      window.addEventListener('pointerdown', handlePointerDown);
+      const desktop = isDesktop();
+      const blockPinch = /**
+       * @param {WheelEvent} e
+       */
+      (e) => { if (e.ctrlKey)
+          e.preventDefault(); };
+      const blockMiddleScroll = /**
+       * @param {MouseEvent} e
+       */
+      (e) => { if (e.button === 1)
+          e.preventDefault(); };
       if (desktop) {
-        window.removeEventListener('wheel', blockPinch);
-        window.removeEventListener('mousedown', blockMiddleScroll);
+          window.addEventListener('wheel', blockPinch, { passive: false });
+          window.addEventListener('mousedown', blockMiddleScroll);
       }
-    };
-  });
-
-  $effect(() => {
-    void fontVersion;
-    const snap = $state.snapshot(project);
-    let live = true;
-    rendering = true;
-    const timer = setTimeout(() => {
-      renderProject(snap)
-        .then(r => {
-          if (live) {
-            result = r;
-            rendering = false;
+      return () => {
+          live = false;
+          document.removeEventListener('keydown', key);
+          window.removeEventListener('pointerdown', handlePointerDown);
+          if (desktop) {
+              window.removeEventListener('wheel', blockPinch);
+              window.removeEventListener('mousedown', blockMiddleScroll);
           }
-        })
-        .catch(e => {
-          if (live) {
-            fail(e);
-            rendering = false;
-          }
-        });
-    }, 120);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
+      };
   });
-
   $effect(() => {
-    if (!recoveryReady) return;
-    if (!dirty) {
-      void backend.clearRecovery().catch(() => {});
-      return;
-    }
-    const currentRaw = raw;
-    const timer = setTimeout(() => {
-      backend.saveRecovery(currentRaw).catch(fail);
-    }, 700);
-    return () => clearTimeout(timer);
+      const snap = $state.snapshot(project);
+      let live = true;
+      rendering = true;
+      const timer = setTimeout(() => {
+          renderProject(snap)
+              .then(r => {
+              if (live) {
+                  result = r;
+                  rendering = false;
+              }
+          })
+              .catch(e => {
+              if (live) {
+                  fail(e);
+                  rendering = false;
+              }
+          });
+      }, 120);
+      return () => {
+          live = false;
+          clearTimeout(timer);
+      };
   });
-
+  $effect(() => {
+      if (!recoveryReady)
+          return;
+      if (!dirty) {
+          void backend.clearRecovery().catch(() => { });
+          return;
+      }
+      const currentRaw = raw;
+      const timer = setTimeout(() => {
+          backend.saveRecovery(currentRaw).catch(fail);
+      }, 700);
+      return () => clearTimeout(timer);
+  });
   function closeModal() {
-    modal = null;
-    apiKey = '';
-    error = '';
+      if (settingsSaving)
+          return;
+      modal = null;
+      apiKey = '';
+      error = '';
   }
-
   async function save(saveAs = false) {
-    try {
-      const saving = raw;
-      const name = await backend.save(JSON.stringify(JSON.parse(saving), null, 2), saveAs);
-      if (name) {
-        saved = saving;
-        fileName = name;
-        status = 'Project saved · editable anytime';
+      if (hasDrafts) {
+          fail(new Error("Finish or discard the unfinished block edits before saving."));
+          return;
       }
-    } catch (e) {
-      fail(e);
-    }
-  }
-
-  async function replace(next: Project, name = 'Untitled project') {
-    await backend.detach();
-    commit(next);
-    selected = next.sections[0].blocks[0].id;
-    fileName = name;
-    modal = null;
-    recovery = '';
-    recoveryReady = true;
-  }
-
-  async function open() {
-    try {
-      if (!isDesktop()) {
-        fileInput?.click();
-        return;
+      try {
+          const saving = raw;
+          const name = await backend.save(JSON.stringify(JSON.parse(saving), null, 2), saveAs);
+          if (name) {
+              saved = saving;
+              fileName = name;
+              status = 'Project saved · editable anytime';
+          }
       }
-      const opened = await backend.open();
-      if (!opened.content) return;
-      const next = parseProject(opened.content);
+      catch (e) {
+          fail(e);
+      }
+  }
+  /**
+   * @param {Project} next
+   */
+  async function replace(next, name = 'Untitled project') {
+      if (hasDrafts)
+          throw new Error("Finish or discard the unfinished block edits before replacing these notes.");
+      await backend.detach();
+      pendingBlocks = {};
       commit(next);
       selected = next.sections[0].blocks[0].id;
-      fileName = opened.name;
-      saved = JSON.stringify(next);
+      fileName = name;
+      modal = null;
       recovery = '';
       recoveryReady = true;
-      status = 'Project opened';
-    } catch (e) {
-      fail(e);
-    }
   }
-
+  async function open() {
+      try {
+          if (hasDrafts)
+              throw new Error("Finish or discard the unfinished block edits before opening another project.");
+          if (!isDesktop()) {
+              fileInput?.click();
+              return;
+          }
+          const opened = await backend.open();
+          if (!opened.content)
+              return;
+          const next = parseProject(opened.content);
+          pendingBlocks = {};
+          commit(next);
+          selected = next.sections[0].blocks[0].id;
+          fileName = opened.name;
+          saved = JSON.stringify(next);
+          recovery = '';
+          recoveryReady = true;
+          status = 'Project opened';
+      }
+      catch (e) {
+          fail(e);
+      }
+  }
   async function generate() {
-    if (!isDesktop()) {
-      error = 'AI generation and secure credentials are available in the Windows app. Use Import JSON to try local rendering in this browser.';
-      return;
-    }
-    generating = true;
-    error = '';
-    status = 'Waiting for your AI provider…';
-    try {
-      const content = await backend.generate(topic, instructions);
-      await replace(parseProject(content));
-      status = 'Notes generated · review and make them yours';
-    } catch (e) {
-      fail(e);
-    } finally {
-      generating = false;
-    }
-  }
-
-  async function runExport(kind: 'png' | 'pdf' | 'image-pdf') {
-    if (!result || result.issues.length || rendering) return;
-    exportMenu = false;
-    exporting = true;
-    error = '';
-    let token = '';
-    try {
-      token = await backend.beginExport(kind === 'png' ? 'png' : 'pdf', project.title);
-      if (!token) return;
-      const start = performance.now();
-      if (kind === 'png') {
-        for (let i = 0; i < result.pages.length; i++) {
-          status = `Exporting PNG · page ${i + 1} of ${result.pages.length}`;
-          await backend.writeExport(token, `page-${String(i + 1).padStart(3, '0')}.png`, await pagePNG(result.pages[i]));
-        }
-      } else {
-        const pdf = await exportPDF(result.pages, kind === 'image-pdf', s => { status = s; });
-        await backend.writeExport(token, 'Notes.pdf', pdf.bytes);
+      if (hasDrafts) {
+          fail(new Error("Finish or discard the unfinished block edits before generating new notes."));
+          return;
       }
-      const path = await backend.finishExport(token);
-      token = '';
-      status = `Exported ${result.pages.length} page(s) in ${((performance.now() - start) / 1000).toFixed(1)}s · ${path}`;
-    } catch (e) {
-      fail(e);
-    } finally {
-      if (token) await backend.finishExport(token).catch(() => {});
-      exporting = false;
-    }
-  }
-
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      copied = true;
-      status = 'Copied to clipboard';
-      setTimeout(() => { copied = false; }, 2200);
-    } catch {
-      jsonDraft = value;
-      status = 'Select and copy the text below';
-    }
-  }
-
-  function selectFont(family: string) {
-    setRenderFont(family);
-    setExportFont(family);
-    fontFamily = family;
-    fontVersion++;
-    status = `Handwriting font · ${family}`;
-  }
-
-  function moveBlock(delta: number) {
-    edit(p => {
-      const s = p.sections.find(s => s.id === selectedSection.id)!;
-      const i = s.blocks.findIndex(b => b.id === selected);
-      const j = i + delta;
-      if (j >= 0 && j < s.blocks.length) [s.blocks[i], s.blocks[j]] = [s.blocks[j], s.blocks[i]];
-    });
-  }
-
-  function selectBlock(blockId: string, scrollToPage = false) {
-    selected = blockId;
-    rightOpen = true;
-    if (scrollToPage) {
-      const page = result?.pages.findIndex(p => p.blockIds.includes(blockId));
-      if (page !== undefined && page >= 0) {
-        document.querySelector(`[data-testid="page-${page}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!isDesktop()) {
+          error = 'AI generation and secure credentials are available in the Windows app. Use Import JSON to try local rendering in this browser.';
+          return;
       }
-    }
+      generating = true;
+      error = '';
+      status = 'Waiting for your AI provider…';
+      try {
+          const content = await backend.generate(topic, instructions);
+          await replace(parseProject(content));
+          status = 'Notes generated · review and make them yours';
+      }
+      catch (e) {
+          fail(e);
+      }
+      finally {
+          generating = false;
+      }
+  }
+  /**
+   * @param {'png' | 'pdf' | 'image-pdf'} kind
+   */
+  async function runExport(kind) {
+      if (!result || result.issues.length || rendering || exporting || hasDrafts)
+          return;
+      const pages = $state.snapshot(result.pages);
+      const title = project.title;
+      exportMenu = false;
+      exporting = true;
+      error = '';
+      let token = '';
+      try {
+          token = await backend.beginExport(kind === 'png' ? 'png' : 'pdf', title);
+          if (!token)
+              return;
+          const start = performance.now();
+          if (kind === 'png') {
+              for (let i = 0; i < pages.length; i++) {
+                  status = `Exporting PNG · page ${i + 1} of ${pages.length}`;
+                  await backend.writeExport(token, `page-${String(i + 1).padStart(3, '0')}.png`, await pagePNG(pages[i]));
+              }
+          }
+          else {
+              const pdf = await exportPDF(pages, kind === 'image-pdf', s => { status = s; });
+              await backend.writeExport(token, 'Notes.pdf', pdf.bytes);
+          }
+          const path = await backend.finishExport(token);
+          token = '';
+          status = `Exported ${pages.length} page(s) in ${((performance.now() - start) / 1000).toFixed(1)}s · ${path}`;
+      }
+      catch (e) {
+          fail(e);
+      }
+      finally {
+          if (token)
+              await backend.finishExport(token).catch(() => { });
+          exporting = false;
+      }
+  }
+  /**
+   * @param {string} value
+   */
+  async function copy(value) {
+      try {
+          await navigator.clipboard.writeText(value);
+          copied = true;
+          status = 'Copied to clipboard';
+          setTimeout(() => { copied = false; }, 2200);
+      }
+      catch {
+          jsonDraft = value;
+          status = 'Select and copy the text below';
+      }
+  }
+  /**
+   * @param {string} family
+   */
+  function selectFont(family) {
+      edit(p => { p.style.fontFamily = family; });
+      status = `Handwriting font · ${family}`;
+  }
+  /**
+   * @param {number} delta
+   */
+  function moveBlock(delta) {
+      edit(p => {
+          const s = p.sections.find(s => s.id === selectedSection.id);
+          const i = s.blocks.findIndex(b => b.id === selected);
+          const j = i + delta;
+          if (j >= 0 && j < s.blocks.length)
+              [s.blocks[i], s.blocks[j]] = [s.blocks[j], s.blocks[i]];
+      });
+  }
+  /**
+   * @param {string} blockId
+   */
+  function selectBlock(blockId, scrollToPage = false) {
+      selected = blockId;
+      rightOpen = true;
+      if (scrollToPage) {
+          const page = result?.pages.findIndex(p => p.blockIds.includes(blockId));
+          if (page !== undefined && page >= 0) {
+              document.querySelector(`[data-testid="page-${page}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+      }
   }
 </script>
 
 <div class="app-shell">
   <TopBar
     {fileName}
-    {dirty}
+    dirty={dirty || hasDrafts}
     canUndo={history.past.length > 0}
     canRedo={history.future.length > 0}
     {rendering}
     {exporting}
-    exportDisabled={!result || !!result.issues.length}
+    exportDisabled={!result || !!result.issues.length || hasDrafts}
     bind:exportMenu
     onOpen={open}
     onSave={save}
@@ -529,6 +611,15 @@
         </div>
       {/if}
 
+      {#if hasDrafts}
+        <div class="issue-banner">
+          <span>Unfinished edits are kept until corrected or discarded. Save and export are paused.</span>
+          {#each Object.keys(pendingBlocks) as blockId}
+            <button onclick={() => selectBlock(blockId)}>Edit {blockId}</button>
+          {/each}
+          <button onclick={() => { pendingBlocks = {}; }}>Discard unfinished edits</button>
+        </div>
+      {/if}
       {#if result?.issues.length}
         <div class="issue-banner">
           {#each result.issues as issue (issue.blockId)}
@@ -542,7 +633,7 @@
       <div
         class="pages-scroll"
         onclick={e => {
-          if (!(e.target as Element).closest('[data-block-id]')) rightOpen = false;
+          if (!e.target.closest('[data-block-id]')) rightOpen = false;
         }}
       >
         <div class="pages" style:width="{zoom}%">
@@ -591,7 +682,7 @@
               <button
                 class="icon-button"
                 title="Move block down"
-                disabled={selectedSection.blocks.at(-1)!.id === block.id}
+                disabled={selectedSection.blocks.at(-1).id === block.id}
                 onclick={() => moveBlock(1)}
               >
                 <ArrowDown size={16} />
@@ -601,9 +692,9 @@
                 title="Delete block"
                 disabled={selectedSection.blocks.length === 1}
                 onclick={() => {
-                  const nextId = selectedSection.blocks.find(b => b.id !== block!.id)!.id;
+                  const nextId = selectedSection.blocks.find(b => b.id !== block.id).id;
                   edit(p => {
-                    const s = p.sections.find(s => s.id === selectedSection.id)!;
+                    const s = p.sections.find(s => s.id === selectedSection.id);
                     s.blocks = s.blocks.filter(b => b.id !== selected);
                   });
                   selected = nextId;
@@ -622,7 +713,7 @@
                   onblur={e => {
                     const val = e.currentTarget.value;
                     if (val && val !== selectedSection.title) {
-                      edit(p => { p.sections.find(s => s.id === selectedSection.id)!.title = val; });
+                      edit(p => { p.sections.find(s => s.id === selectedSection.id).title = val; });
                     }
                   }}
                 />
@@ -630,9 +721,10 @@
             {/key}
             <BlockEditor
               {block}
+              bind:pendingBlocks
               apply={next => {
                 editLive(next.id, p => {
-                  const s = p.sections.find(s => s.id === selectedSection.id)!;
+                  const s = p.sections.find(s => s.id === selectedSection.id);
                   s.blocks[s.blocks.findIndex(b => b.id === selected)] = next;
                 });
               }}
@@ -681,6 +773,7 @@
 
   <Modals
     bind:modal
+    bind:settingsSaving
     {project}
     bind:provider
     bind:apiKey

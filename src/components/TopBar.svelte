@@ -1,42 +1,25 @@
-<script lang="ts">
-  import {
-    BookOpen, ChevronDown, Code2, Download, FilePlus2, FolderOpen,
-    Image, Layers3, LoaderCircle, Redo2, Save, Sparkles, Undo2,
-  } from '@lucide/svelte';
-
-  let {
-    fileName,
-    dirty,
-    canUndo,
-    canRedo,
-    rendering,
-    exporting,
-    exportDisabled,
-    exportMenu = $bindable(),
-    onOpen,
-    onSave,
-    onUndo,
-    onRedo,
-    onOpenGenerate,
-    onOpenImport,
-    onExport,
-  }: {
-    fileName: string;
-    dirty: boolean;
-    canUndo: boolean;
-    canRedo: boolean;
-    rendering: boolean;
-    exporting: boolean;
-    exportDisabled: boolean;
-    exportMenu: boolean;
-    onOpen: () => void;
-    onSave: (saveAs?: boolean) => void;
-    onUndo: () => void;
-    onRedo: () => void;
-    onOpenGenerate: () => void;
-    onOpenImport: () => void;
-    onExport: (kind: 'pdf' | 'png' | 'image-pdf') => void;
-  } = $props();
+<script>
+  import { BookOpen, ChevronDown, Code2, Download, FilePlus2, FolderOpen, Image, Layers3, LoaderCircle, Redo2, Save, Sparkles, Undo2, } from '@lucide/svelte';
+  /**
+   * @type {{
+      fileName: string;
+      dirty: boolean;
+      canUndo: boolean;
+      canRedo: boolean;
+      rendering: boolean;
+      exporting: boolean;
+      exportDisabled: boolean;
+      exportMenu: boolean;
+      onOpen: () => void;
+      onSave: (saveAs?: boolean) => void;
+      onUndo: () => void;
+      onRedo: () => void;
+      onOpenGenerate: () => void;
+      onOpenImport: () => void;
+      onExport: (kind: 'pdf' | 'png' | 'image-pdf') => void;
+    }}
+   */
+  let { fileName, dirty, canUndo, canRedo, rendering, exporting, exportDisabled, exportMenu = $bindable(), onOpen, onSave, onUndo, onRedo, onOpenGenerate, onOpenImport, onExport, } = $props();
 </script>
 
 <header class="topbar">

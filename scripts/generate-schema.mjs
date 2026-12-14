@@ -22,7 +22,7 @@ const blocks = [
 ];
 const schema = { $schema: 'http://json-schema.org/draft-07/schema#', $id: 'https://soonotes.local/project.schema.json',
   ...obj({ schemaVersion: { const: 1 }, title: { ...text, maxLength: 300 }, instructions: str,
-    style: obj({ fontSize: { type: 'number', minimum: 13, maximum: 23 }, ink: color, highlight: color, accent: color }),
+    style: obj({ fontSize: { type: 'number', minimum: 13, maximum: 23 }, ink: color, highlight: color, accent: color, fontFamily: { enum: ['Kalam', 'Patrick Hand', 'Architects Daughter', 'Indie Flower'] } }, ['fontSize', 'ink', 'highlight', 'accent']),
     sections: array(obj({ id: base.id, title: text, blocks: array({ oneOf: blocks }, 1, 500) }), 1, 100) }) };
 mkdirSync('contract', { recursive: true });
 writeFileSync('contract/project.schema.json', JSON.stringify(schema, null, 2) + '\n');

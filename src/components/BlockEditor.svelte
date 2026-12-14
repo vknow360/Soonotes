@@ -1,24 +1,28 @@
-<script lang="ts">
-  import { untrack } from 'svelte';
+<script>
   import { Plus, Trash2 } from '@lucide/svelte';
-  import { type Block, id } from '../model';
+  /**
+   * @typedef {import('../model.js').Block} Block
+   */
 
-  let { block, apply }: { block: Block; apply: (b: Block) => void } = $props();
-
-  let draft = $state<Block>(untrack(() => structuredClone($state.snapshot(block))));
-
-  $effect(() => {
-    const incoming = $state.snapshot(block);
-    const current = untrack(() => $state.snapshot(draft));
-    if (incoming.id !== current.id || JSON.stringify(incoming) !== JSON.stringify(current)) {
-      draft = structuredClone(incoming);
-    }
-  });
-
-  function patch(data: Partial<Block> & Record<string, unknown>) {
-    const next = { ...$state.snapshot(draft), ...data } as Block;
-    draft = next;
-    apply(next);
+  import { id, blockErrors } from '../model.js';
+  /** @type {{ block: Block; apply: (b: Block) => void; pendingBlocks: Record<string, Block> }} */
+  let { block, apply, pendingBlocks = $bindable() } = $props();
+  let draft = $derived(pendingBlocks[block.id] ?? block);
+  let errors = $derived(blockErrors(draft));
+  /**
+   * @param {Partial<Block> & Record<string, unknown>} data
+   */
+  function patch(data) {
+      const next = /** @type {Block} */
+      ({ ...$state.snapshot(draft), ...data });
+      if (blockErrors(next).length)
+          pendingBlocks = { ...pendingBlocks, [block.id]: next };
+      else {
+          const remaining = { ...pendingBlocks };
+          delete remaining[block.id];
+          pendingBlocks = remaining;
+          apply(next);
+      }
   }
 </script>
 
@@ -28,9 +32,16 @@
   }}
   class="block-form"
 >
+  {#if errors.length}
+    <div class="draft-errors" role="status">
+      <strong>Finish this edit</strong>
+      {#each errors as message}<p>{message}</p>{/each}
+      <button type="button" onclick={() => { const remaining = { ...pendingBlocks }; delete remaining[block.id]; pendingBlocks = remaining; }}>Discard unfinished changes</button>
+    </div>
+  {/if}
   <label>
     Page placement
-    <select value={draft.width} onchange={e => patch({ width: e.currentTarget.value as Block['width'] })}>
+    <select value={draft.width} onchange={e => patch({ width: e.currentTarget.value })}>
       <option value="column">Column</option>
       <option value="full">Full width</option>
     </select>
@@ -190,7 +201,7 @@
             onchange={e => {
               if (draft.type !== 'diagram') return;
               const val = e.currentTarget.value;
-              patch({ nodes: draft.nodes.map((v, j) => (i === j ? { ...v, shape: val as typeof v.shape } : v)) });
+              patch({ nodes: draft.nodes.map((v, j) => (i === j ? { ...v, shape: val } : v)) });
             }}
           >
             {#each ['box', 'ellipse', 'diamond'] as s}
@@ -227,7 +238,7 @@
     <span class="field-title">Connections</span>
     {#each draft.edges as edge, i (edge.id)}
       <div class="field-card">
-        {#each ['source', 'target'] as const as key}
+        {#each ['source', 'target'] as key}
           <label>
             {key}
             <select
@@ -273,7 +284,7 @@
         patch({
           edges: [
             ...draft.edges,
-            { id: id(), source: draft.nodes[0].id, target: draft.nodes.at(-1)!.id, label: '' },
+            { id: id(), source: draft.nodes[0].id, target: draft.nodes.at(-1).id, label: '' },
           ],
         });
       }}
@@ -291,7 +302,7 @@
         {/each}
       </select>
     </label>
-    {#each ['title', 'xLabel', 'yLabel'] as const as key}
+    {#each ['title', 'xLabel', 'yLabel'] as key}
       <label>
         {key === 'title' ? 'Chart title' : key === 'xLabel' ? 'X-axis label' : 'Y-axis label'}
         <input value={draft[key]} oninput={e => patch({ [key]: e.currentTarget.value })} />
@@ -309,16 +320,16 @@
           }}
         />
         <div class="button-row">
-          {#each ['x', 'y'] as const as key}
+          {#each ['x', 'y'] as key}
             <label>
               {key.toUpperCase()}
               <input
                 type="number"
                 step="any"
-                value={p[key]}
+                value={Number.isFinite(p[key]) ? p[key] : undefined}
                 oninput={e => {
                   if (draft.type !== 'chart') return;
-                  const val = Number(e.currentTarget.value);
+                  const val = e.currentTarget.valueAsNumber;
                   patch({ points: draft.points.map((v, j) => (i === j ? { ...v, [key]: val } : v)) });
                 }}
               />
@@ -350,3 +361,8 @@
   {/if}
 
 </form>
+
+<style>
+.draft-errors { padding: 12px; border: 1px solid #d6a241; border-radius: 8px; font-size: 12px; }
+.draft-errors p { margin: 6px 0; }
+</style>

@@ -1,46 +1,44 @@
-<script lang="ts">
+<script>
   import { ArrowDown, ArrowUp, Plus, Settings2, Trash2 } from '@lucide/svelte';
-  import { type Block, type Project, id, newBlock } from '../model';
+  /**
+   * @typedef {import('../model.js').Block} Block
+   */
 
-  const blockNames: Record<Block['type'], string> = {
-    paragraph: 'Text',
-    heading: 'Heading',
-    list: 'List',
-    steps: 'Worked steps',
-    callout: 'Callout',
-    table: 'Table',
-    diagram: 'Diagram',
-    chart: 'Chart',
-    equation: 'Equation',
+  /**
+   * @typedef {import('../model.js').Project} Project
+   */
+
+  import { id, newBlock } from '../model.js';
+  /** @type {Record<Block['type'], string>} */
+  const blockNames = {
+      paragraph: 'Text',
+      heading: 'Heading',
+      list: 'List',
+      steps: 'Worked steps',
+      callout: 'Callout',
+      table: 'Table',
+      diagram: 'Diagram',
+      chart: 'Chart',
+      equation: 'Equation',
   };
-
-  const fontOptions = ['Kalam', 'Patrick Hand', 'Architects Daughter', 'Indie Flower'] as const;
-
-  let {
-    project,
-    selected,
-    sidebar = $bindable(),
-    fontFamily,
-    aiConnected,
-    providerModel,
-    onSelectBlock,
-    onEdit,
-    onEditLive,
-    onSelectFont,
-    onOpenSettings,
-  }: {
-    project: Project;
-    selected: string;
-    sidebar: 'outline' | 'style';
-    fontFamily: string;
-    aiConnected: boolean;
-    providerModel: string;
-    onSelectBlock: (blockId: string, scrollToPage?: boolean) => void;
-    onEdit: (fn: (p: Project) => void) => void;
-    onEditLive: (blockId: string, fn: (p: Project) => void) => void;
-    onSelectFont: (family: string) => void;
-    onOpenSettings: () => void;
-  } = $props();
+  const fontOptions = /** @type {const} */
+  (['Kalam', 'Patrick Hand', 'Architects Daughter', 'Indie Flower']);
+  /**
+   * @type {{
+      project: Project;
+      selected: string;
+      sidebar: 'outline' | 'style';
+      fontFamily: string;
+      aiConnected: boolean;
+      providerModel: string;
+      onSelectBlock: (blockId: string, scrollToPage?: boolean) => void;
+      onEdit: (fn: (p: Project) => void) => void;
+      onEditLive: (blockId: string, fn: (p: Project) => void) => void;
+      onSelectFont: (family: string) => void;
+      onOpenSettings: () => void;
+    }}
+   */
+  let { project, selected, sidebar = $bindable(), fontFamily, aiConnected, providerModel, onSelectBlock, onEdit, onEditLive, onSelectFont, onOpenSettings, } = $props();
 </script>
 
 <aside class="left-panel">
@@ -74,7 +72,7 @@
                 title="Delete section"
                 disabled={project.sections.length === 1}
                 onclick={() => {
-                  const nextSelected = project.sections.find(v => v.id !== s.id)!.blocks[0].id;
+                  const nextSelected = project.sections.find(v => v.id !== s.id).blocks[0].id;
                   onEdit(p => { p.sections = p.sections.filter(v => v.id !== s.id); });
                   onSelectBlock(nextSelected);
                 }}
@@ -143,7 +141,7 @@
             {/each}
           </select>
         </label>
-        {#each ['ink', 'highlight', 'accent'] as const as k}
+        {#each ['ink', 'highlight', 'accent'] as k}
           <label class="color-field">
             <span>{k}</span>
             <input

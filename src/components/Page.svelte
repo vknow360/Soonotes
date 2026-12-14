@@ -1,44 +1,50 @@
-<script lang="ts">
-  import type { RenderPage } from '../render';
+<script>
+  /**
+   * @typedef {import('../render.js').RenderPage} RenderPage
+   */
 
-  let { page, index, selected, select }: {
-    page: RenderPage;
-    index: number;
-    selected: string;
-    select: (id: string) => void;
-  } = $props();
-
-  let ref = $state<HTMLDivElement | null>(null);
+  /**
+   * @type {{
+      page: RenderPage;
+      index: number;
+      selected: string;
+      select: (id: string) => void;
+    }}
+   */
+  let { page, index, selected, select } = $props();
+  /** @type {HTMLDivElement | null} */
+  let ref = $state(null);
   let visible = $state(false);
-
   $effect(() => {
-    if (index === 0) visible = true;
+      if (index === 0)
+          visible = true;
   });
-
   $effect(() => {
-    if (!ref) return;
-    const observer = new IntersectionObserver(
-      entries => { visible = entries[0].isIntersecting; },
-      { rootMargin: '500px' },
-    );
-    observer.observe(ref);
-    return () => observer.disconnect();
+      if (!ref)
+          return;
+      const observer = new IntersectionObserver(entries => { visible = entries[0].isIntersecting; }, { rootMargin: '500px' });
+      observer.observe(ref);
+      return () => observer.disconnect();
   });
-
   $effect(() => {
-    void visible;
-    void page;
-    const sel = selected;
-    ref?.querySelectorAll('[data-block-id]').forEach(g => {
-      g.classList.toggle('selected-block', g.getAttribute('data-block-id') === sel);
-    });
+      void visible;
+      void page;
+      const sel = selected;
+      ref?.querySelectorAll('[data-block-id]').forEach(g => {
+          g.classList.toggle('selected-block', g.getAttribute('data-block-id') === sel);
+      });
   });
-
-  function handleClick(e: MouseEvent) {
-    const group = (e.target as Element).closest('[data-block-id]');
-    const blockId = group?.getAttribute('data-block-id');
-    if (blockId) select(blockId);
+  /**
+   * @param {MouseEvent} e
+   */
+  function handleClick(e) {
+      const group = (/** @type {Element} */
+      (e.target)).closest('[data-block-id]');
+      const blockId = group?.getAttribute('data-block-id');
+      if (blockId)
+          select(blockId);
   }
+  export {};
 </script>
 
 <div class="page-item">

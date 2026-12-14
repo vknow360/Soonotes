@@ -4,12 +4,12 @@
 
 # Soonotes
 ### Handwritten-Style Study Notes on Crisp A4 Landscape Pages
-**A local-first Windows desktop studio built with Go, Wails v3, Svelte 5, and TypeScript**
+**A local-first Windows desktop studio built with Go, Wails v3, Svelte 5, and JavaScript with JSDoc**
 
 [![Go Version](https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat&logo=go)](https://go.dev/)
 [![Wails v3](https://img.shields.io/badge/Framework-Wails%20v3-DF1A29?style=flat)](https://v3.wails.io/)
 [![Svelte 5](https://img.shields.io/badge/UI-Svelte%205-FF3E00?style=flat&logo=svelte&logoColor=white)](https://svelte.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![JavaScript](https://img.shields.io/badge/JavaScript-JSDoc-F7DF1E?style=flat&logo=javascript&logoColor=black)](https://jsdoc.app/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?style=flat&logo=windows)](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
@@ -29,7 +29,8 @@ Instead of wrestling with page breaks, diagram alignment, or math formatting in 
 
 - **Focus Studio Workspace**: Windows 11 Fluent-inspired UI with collapsible Outline/Style sidebars, a wide A4 study desk with Fit/zoom controls, and a contextual **Block Editor** that opens when a block is selected.
 - **Live Editing & Smart Undo**: Edits update the A4 preview immediately with debounced Undo/Redo grouping (`Ctrl+Z` / `Ctrl+Y`).
-- **4 Bundled Handwriting Fonts**: Switch between **Kalam**, **Patrick Hand**, **Architects Daughter**, and **Indie Flower**—embedded locally for both preview and export.
+- **4 Bundled Handwriting Fonts**: Switch between **Kalam**, **Patrick Hand**, **Architects Daughter**, and **Indie Flower**—embedded locally for both preview and export. The choice is saved with the project and included in Undo/Redo.
+- **Tolerant Block Editing**: Incomplete fields stay as drafts while you switch blocks. Inline validation identifies what needs fixing; saving and exporting resume after you correct or discard drafts. Unfinished drafts are session-only; recovery keeps the last valid content.
 - **Rich Academic Blocks**:
   - Paragraphs, headings, bulleted/numbered lists, worked steps, and callouts (`tip`, `mnemonic`, `warning`, `key`)
   - Auto-paginated tables with repeating headers across pages
@@ -77,6 +78,8 @@ flowchart LR
 ---
 
 ## 🛠️ Building from Source
+
+`npm run check` validates JavaScript syntax and compiles Svelte components without running tests. Production builds include this check. JSDoc documents the project contract, component props, and renderer/export APIs; `jsconfig.json` enables editor diagnostics. No TypeScript compiler or Svelte checker dependency is required.
 
 ### Prerequisites
 - **OS**: Windows 10 or 11 (x64) with [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (preinstalled on most Windows 11 systems)
@@ -129,10 +132,10 @@ npm.cmd run dev
 │   ├── App.svelte              # Root workspace state, undo/redo, recovery, shortcuts
 │   ├── components/             # TopBar, Sidebar, Page, BlockEditor, Modals
 │   ├── assets/fonts/           # Bundled OFL handwriting .ttf fonts
-│   ├── bridge.ts               # Wails runtime IPC & browser fallbacks
-│   ├── model.ts                # TypeScript types, Ajv validation, block defaults
-│   ├── render.ts               # Measurement, ELK/MathJax/chart layout, A4 pagination
-│   └── export.ts               # Embedded-font PNG rasterization & PDF generation
+│   ├── bridge.js               # Wails runtime IPC & browser fallbacks
+│   ├── model.js                # JSDoc types, Ajv validation, block defaults
+│   ├── render.js               # Measurement, ELK/MathJax/chart layout, A4 pagination
+│   └── export.js               # Embedded-font PNG rasterization & PDF generation
 └── tests/                      # Vitest unit tests & Playwright E2E suite
 ```
 

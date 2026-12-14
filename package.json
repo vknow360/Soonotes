@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc -b && vite build",
+    "build": "npm run check && vite build",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "desktop:build": "npm run build && go build -tags production -trimpath -ldflags=\"-H windowsgui -s -w\" -o build/bin/Soonotes.exe .",
-    "package:windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1"
+    "package:windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1",
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
     "@lucide/svelte": "^1.91.0",
@@ -26,7 +27,6 @@
     "@types/node": "26.6.12",
     "pdfjs-dist": "6.5.438",
     "svelte": "^5.61.0",
-    "typescript": "7.0.2",
     "vite": "8.4.3",
     "vitest": "5.1.2"
   }
