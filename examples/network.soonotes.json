@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "sources": [],
   "title": "Network Layer: the journey of a packet",
   "instructions": "Explain for a college student revising for exams. Use simple English, short explanations, useful diagrams, and memory tricks. Hinglish in Latin letters is welcome when requested. Do not invent facts or numerical data; clearly label illustrative examples.",
   "style": { "fontSize": 17, "ink": "#183d80", "highlight": "#ffe69a", "accent": "#bb447e" },

@@ -1193,3 +1193,19 @@ input::placeholder {
   width: 100%;
   height: 100%;
 }
+
+/* Study tools use the existing inspector and dialog surfaces. */
+.study-tools { border-bottom: 1px solid var(--border, #ddd); padding-bottom: 20px; margin-bottom: 20px; }
+.study-tools h3 { margin: 18px 0 10px; }
+.study-tools textarea, .import-notes textarea { min-height: 90px; width: 100%; }
+.study-tools .button-row, .import-notes .button-row { flex-wrap: wrap; gap: 8px; }
+.annotation, .source-reference, .suggestion-list details { margin: 12px 0; padding: 10px; border: 1px solid #d7dce3; border-radius: 8px; }
+.source-reference pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 13px; }
+.import-notes { max-height: 90vh; overflow-y: auto; }
+.import-notes fieldset { border: 0; padding: 0; margin: 12px 0; min-width: 0; }
+.import-notes .notes-input { min-height: 180px; }
+.export-option { padding: 12px; display: flex; gap: 8px; align-items: center; }
+.export-option input { width: auto; }
+.open-doubts { margin-bottom: 16px; }
+.open-doubts button { display: block; max-width: 100%; white-space: normal; margin-top: 8px; text-align: left; }
+summary { cursor: pointer; }

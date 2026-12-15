@@ -1,7 +1,6 @@
 <script>
   import { onMount } from 'svelte';
   import { ArrowDown, ArrowUp, Check, LoaderCircle, PanelLeft, PanelRight, Trash2, X, ZoomIn, ZoomOut, } from '@lucide/svelte';
-  import example from '../examples/network.soonotes.json';
   /**
    * @typedef {import('./model.js').Block} Block
    */
@@ -27,7 +26,16 @@
   import Page from './components/Page.svelte';
   import BlockEditor from './components/BlockEditor.svelte';
   import Modals from './components/Modals.svelte';
-  const initial = parseProject(JSON.stringify(example));
+  import ImportNotes from './components/ImportNotes.svelte';
+  import StudyPanel from './components/StudyPanel.svelte';
+  const initial = parseProject(JSON.stringify({
+      schemaVersion: 1,
+      title: 'Untitled notes',
+      instructions: 'Explain clearly for a student learning the topic. Use simple language, useful examples, and step-by-step explanations. Label illustrative examples and do not invent facts.',
+      style: { fontSize: 17, ink: '#183d80', highlight: '#ffe69a', accent: '#bb447e' },
+      sources: [],
+      sections: [{ id: 'section-start', title: 'Notes', blocks: [{ id: 'note-start', type: 'paragraph', width: 'column', text: '' }] }],
+  }));
   /** @type {Record<Block['type'], string>} */
   const blockNames = {
       paragraph: 'Text',
@@ -50,7 +58,7 @@
   let raw = $derived(JSON.stringify(project));
   let saved = $state(JSON.stringify(initial));
   let fileName = $state('Untitled project');
-  let selected = $state('intro');
+  let selected = $state(initial.sections[0].blocks[0].id);
   /** @type {RenderResult | null} */
   let result = $state(null);
   let rendering = $state(true);
@@ -64,6 +72,8 @@
   let instructions = $state(initial.instructions);
   let generating = $state(false);
   let exporting = $state(false);
+  let importOpen = $state(false);
+  let includeAnnotations = $state(false);
   let status = $state('Ready for your next big idea');
   let error = $state('');
   let exportMenu = $state(false);
@@ -112,9 +122,11 @@
               future: [],
           };
           error = '';
+          return true;
       }
       catch (e) {
           fail(e);
+          return false;
       }
   }
   /**
@@ -145,9 +157,11 @@
    * @param {(p: Project) => void} fn
    */
   function edit(fn) {
-      const next = structuredClone($state.snapshot(project));
-      fn(next);
-      commit(next);
+      try {
+          const next = structuredClone($state.snapshot(project));
+          fn(next);
+          return commit(next);
+      } catch (e) { fail(e); return false; }
   }
   function undo() {
       if (!history.past.length)
@@ -387,7 +401,7 @@
           return;
       }
       if (!isDesktop()) {
-          error = 'AI generation and secure credentials are available in the Windows app. Use Import JSON to try local rendering in this browser.';
+          error = 'AI generation and secure credentials are available in the Windows app. Use Import to format your notes locally in this browser.';
           return;
       }
       generating = true;
@@ -411,13 +425,18 @@
   async function runExport(kind) {
       if (!result || result.issues.length || rendering || exporting || hasDrafts)
           return;
-      const pages = $state.snapshot(result.pages);
+      let pages = $state.snapshot(result.pages);
       const title = project.title;
       exportMenu = false;
       exporting = true;
       error = '';
       let token = '';
       try {
+          if (includeAnnotations) {
+              const annotated = await renderProject($state.snapshot(project), true);
+              if (annotated.issues.length) throw new Error('Personal notes need editing before export: ' + annotated.issues.map(i => i.message).join('; '));
+              pages = annotated.pages;
+          }
           token = await backend.beginExport(kind === 'png' ? 'png' : 'pdf', title);
           if (!token)
               return;
@@ -513,12 +532,8 @@
       modal = 'generate';
       error = '';
     }}
-    onOpenImport={() => {
-      jsonDraft = '';
-      copied = false;
-      modal = 'import';
-      error = '';
-    }}
+    onOpenImport={() => { importOpen = true; error = ''; }}
+    bind:includeAnnotations
     onExport={runExport}
   />
 
@@ -719,6 +734,7 @@
                 />
               </label>
             {/key}
+            <StudyPanel {project} {block} section={selectedSection} bind:busy={generating} disabled={hasDrafts || importOpen} onEdit={edit} onFail={fail} />
             <BlockEditor
               {block}
               bind:pendingBlocks
@@ -771,6 +787,24 @@
     }}
   />
 
+  {#if importOpen}
+    <ImportNotes {project} bind:busy={generating} onClose={() => importOpen = false}
+      onJSON={() => { importOpen = false; modal = 'import'; jsonDraft = ''; }}
+      onImport={async ({ section, source, destination }) => {
+        if (hasDrafts) throw new Error('Finish or discard unfinished block edits before importing.');
+        const next = structuredClone($state.snapshot(project));
+        if (destination === 'new') {
+          if (dirty && !window.confirm('Start a new project? Save your current work first if you need a separate copy. You can undo this import.')) throw new Error('Import cancelled.');
+          next.title = section.title; next.sections = [section]; next.sources = source ? [source] : [];
+        } else {
+          next.sections.push(section);
+          if (source) (next.sources ??= []).push(source);
+        }
+        parseProject(JSON.stringify(next));
+        if (destination === 'new') await replace(next); else commit(next);
+        selected = section.blocks[0].id; rightOpen = true; status = 'Notes imported';
+      }} />
+  {/if}
   <Modals
     bind:modal
     bind:settingsSaving

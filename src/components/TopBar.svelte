@@ -10,6 +10,7 @@
       exporting: boolean;
       exportDisabled: boolean;
       exportMenu: boolean;
+      includeAnnotations: boolean;
       onOpen: () => void;
       onSave: (saveAs?: boolean) => void;
       onUndo: () => void;
@@ -19,7 +20,7 @@
       onExport: (kind: 'pdf' | 'png' | 'image-pdf') => void;
     }}
    */
-  let { fileName, dirty, canUndo, canRedo, rendering, exporting, exportDisabled, exportMenu = $bindable(), onOpen, onSave, onUndo, onRedo, onOpenGenerate, onOpenImport, onExport, } = $props();
+  let { fileName, dirty, canUndo, canRedo, rendering, exporting, exportDisabled, exportMenu = $bindable(), includeAnnotations = $bindable(false), onOpen, onSave, onUndo, onRedo, onOpenGenerate, onOpenImport, onExport, } = $props();
 </script>
 
 <header class="topbar">
@@ -32,8 +33,8 @@
     <button class="generate-button" title="Generate notes with AI" onclick={onOpenGenerate}>
       <Sparkles size={16} /><span>Generate</span>
     </button>
-    <button title="Paste structured JSON" onclick={onOpenImport}>
-      <Code2 size={16} /><span>Import JSON</span>
+    <button title="Import notes" onclick={onOpenImport}>
+      <Code2 size={16} /><span>Import</span>
     </button>
     <span class="divider"></span>
     <button title="Open project" onclick={onOpen}><FolderOpen size={16} /><span>Open</span></button>
@@ -58,6 +59,7 @@
       </button>
       {#if exportMenu}
         <div class="dropdown export-dropdown">
+          <label class="export-option"><input type="checkbox" bind:checked={includeAnnotations} />Include personal notes and doubts</label>
           <button onclick={() => onExport('pdf')}>
             <BookOpen size={15} />
             <span>PDF document</span>

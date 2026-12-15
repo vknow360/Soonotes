@@ -9,6 +9,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+var appVersion = "0.1.0"
+
 //go:embed all:dist
 var assets embed.FS
 
@@ -16,6 +18,7 @@ var assets embed.FS
 var appIcon []byte
 
 func main() {
+	CleanupOldBinary()
 	service, err := newService()
 	if err != nil {
 		log.Fatal(err)

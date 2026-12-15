@@ -52,6 +52,54 @@
       ],
       "additionalProperties": false
     },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 50000
+                }
+              },
+              "required": [
+                "number",
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "pages"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 100
+    },
     "sections": {
       "type": "array",
       "items": {
@@ -88,8 +136,76 @@
                     },
                     "text": {
                       "type": "string",
-                      "maxLength": 50000,
-                      "minLength": 1
+                      "maxLength": 50000
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 200
                     }
                   },
                   "required": [
@@ -120,6 +236,75 @@
                       "type": "string",
                       "maxLength": 50000,
                       "minLength": 1
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 200
                     }
                   },
                   "required": [
@@ -150,6 +335,75 @@
                       "type": "string",
                       "maxLength": 50000,
                       "minLength": 1
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 200
                     }
                   },
                   "required": [
@@ -188,6 +442,75 @@
                       },
                       "minItems": 1,
                       "maxItems": 1000
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 200
                     }
                   },
                   "required": [
@@ -224,6 +547,75 @@
                       },
                       "minItems": 1,
                       "maxItems": 1000
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 200
                     }
                   },
                   "required": [
@@ -267,6 +659,75 @@
                       "type": "string",
                       "maxLength": 50000,
                       "minLength": 1
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 200
                     }
                   },
                   "required": [
@@ -318,6 +779,75 @@
                       },
                       "minItems": 1,
                       "maxItems": 1000
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 200
                     }
                   },
                   "required": [
@@ -415,6 +945,75 @@
                       },
                       "minItems": 0,
                       "maxItems": 160
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 200
                     }
                   },
                   "required": [
@@ -489,6 +1088,75 @@
                         "additionalProperties": false
                       },
                       "minItems": 1,
+                      "maxItems": 200
+                    },
+                    "aiGenerated": {
+                      "type": "boolean"
+                    },
+                    "sourceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sourceId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "pages": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "sourceId",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 50
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                          },
+                          "kind": {
+                            "enum": [
+                              "note",
+                              "doubt"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 50000,
+                            "minLength": 1
+                          },
+                          "status": {
+                            "enum": [
+                              "open",
+                              "resolved"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "text",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
                       "maxItems": 200
                     }
                   },

@@ -5,7 +5,7 @@ import { download, bytesBase64 } from './export.js';
 
 export const isDesktop = () => Boolean((/** @type {{ _wails?: unknown }} */
 (/** @type {unknown} */
-(window)))._wails);
+(window)))._wails || window.location.hostname === 'wails.localhost' || window.location.protocol === 'wails:');
 /**
  * @template T
  * @param {string} name
@@ -31,6 +31,8 @@ export const backend = {
      */
     (topic, instructions) => /** @type {Promise<string>} */
     (call('Generate', topic, instructions)),
+    /** @param {'organize' | 'explain' | 'example'} operation @param {string} context @param {string} instructions */
+    suggest: (operation, context, instructions) => call('Suggest', operation, context, instructions),
     cancel: () => /** @type {Promise<void>} */
     (call('CancelGeneration')),
     open: () => /** @type {Promise<{ content: string; name: string }>} */
@@ -40,11 +42,11 @@ export const backend = {
     save: /**
      * @param {string} raw
      * @param {boolean} saveAs
+     * @returns {Promise<string>}
      */
     async (raw, saveAs) => {
         if (isDesktop())
-            return /** @type {Promise<string>} */
-            (call('SaveProject', raw, saveAs));
+            return call('SaveProject', raw, saveAs);
         download(new TextEncoder().encode(raw), 'Notes.soonotes.json', 'application/json');
         return 'Notes.soonotes.json';
     },
@@ -67,11 +69,13 @@ export const backend = {
      * @param {string} token
      * @param {string} name
      * @param {Uint8Array} bytes
+     * @returns {Promise<void>}
      */
     async (token, name, bytes) => {
-        if (isDesktop())
-            return /** @type {Promise<void>} */
-            (call('WriteExport', token, name, bytesBase64(bytes)));
+        if (isDesktop()) {
+            await call('WriteExport', token, name, bytesBase64(bytes));
+            return;
+        }
         download(bytes, name, name.endsWith('.pdf') ? 'application/pdf' : 'image/png');
     },
     finishExport: /**
@@ -79,4 +83,16 @@ export const backend = {
      */
     (token) => isDesktop() ? /** @type {Promise<string>} */
     (call('FinishExport', token)) : Promise.resolve('Downloads'),
+    version: () => isDesktop() ? /** @type {Promise<string>} */
+    (call('GetVersion')) : Promise.resolve('0.1.0'),
+    checkForUpdate: () => isDesktop() ? /** @type {Promise<{ currentVersion: string; latestVersion: string; updateAvailable: boolean; releaseName: string; releaseNotes: string; releaseUrl: string; downloadUrl: string; assetName: string; assetSize: number; statusMessage: string }>} */
+    (call('CheckForUpdate')) : Promise.reject(new Error('Open the Windows app to check for updates.')),
+    installUpdate: /**
+     * @param {string} downloadUrl
+     * @param {string} assetName
+     */
+    (downloadUrl, assetName) => isDesktop() ? /** @type {Promise<void>} */
+    (call('InstallUpdate', downloadUrl, assetName)) : Promise.reject(new Error('Open the Windows app to install updates.')),
+    restartApp: () => isDesktop() ? /** @type {Promise<void>} */
+    (call('RestartApp')) : Promise.resolve(),
 };

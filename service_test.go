@@ -79,6 +79,107 @@ func TestGenerationValidationErrorsAndCancellation(t *testing.T) {
 			t.Fatal("instructions not preserved")
 		}
 	})
+	t.Run("normalizes callout kind", func(t *testing.T) {
+		var doc map[string]any
+		_ = json.Unmarshal(b, &doc)
+		sections := doc["sections"].([]any)
+		sec := sections[0].(map[string]any)
+		sec["blocks"] = append(sec["blocks"].([]any), map[string]any{
+			"id": "callout_note_test", "width": "column", "type": "callout", "kind": "note", "title": "Note", "text": "Normalized to tip",
+		}, map[string]any{
+			"id": "callout_caution_test", "width": "column", "type": "callout", "kind": "caution", "title": "Caution", "text": "Normalized to warning",
+		})
+		payload, _ := json.Marshal(doc)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": string(payload)}}}})
+		}))
+		defer server.Close()
+		got, err := testService(t).generate(context.Background(), Provider{BaseURL: server.URL + "/v1", Model: "test"}, "", "network", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, `"kind": "tip"`) || !strings.Contains(got, `"kind": "warning"`) {
+			t.Fatalf("callout kind not normalized: %s", got)
+		}
+	})
+	t.Run("normalizes flattened section", func(t *testing.T) {
+		var doc map[string]any
+		_ = json.Unmarshal(b, &doc)
+		sections := doc["sections"].([]any)
+		doc["sections"] = append(sections, "sec_flattened", "Flattened Section", []any{
+			map[string]any{"id": "flat_p1", "width": "column", "type": "paragraph", "text": "Recovered paragraph"},
+		})
+		payload, _ := json.Marshal(doc)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": string(payload)}}}})
+		}))
+		defer server.Close()
+		got, err := testService(t).generate(context.Background(), Provider{BaseURL: server.URL + "/v1", Model: "test"}, "", "network", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, `"title": "Flattened Section"`) || !strings.Contains(got, `"Recovered paragraph"`) {
+			t.Fatalf("flattened section not normalized: %s", got)
+		}
+	})
+	t.Run("fills omitted defaults and ids", func(t *testing.T) {
+		compact := compactGenerationSchema(true)
+		if len(compact) >= len(projectSchema)/3 || strings.Contains(compact, "annotations") || strings.Contains(compact, "sourceRefs") {
+			t.Fatalf("compact schema not reduced as expected: len=%d (full=%d)", len(compact), len(projectSchema))
+		}
+		minimal := `{"title":"Minimal","sections":[{"title":"Sec 1","blocks":[{"width":"column","type":"paragraph","text":"Hello"},{"width":"full","type":"diagram","direction":"RIGHT","nodes":[{"id":"a","label":"Start","shape":"box"},{"id":"b","label":"End","shape":"box"}],"edges":[{"source":"a","target":"b","label":"go"}]}]}]}`
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": minimal}}}})
+		}))
+		defer server.Close()
+		got, err := testService(t).generate(context.Background(), Provider{BaseURL: server.URL + "/v1", Model: "test"}, "", "minimal", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := validateProject([]byte(got)); err != nil {
+			t.Fatalf("normalized project failed validation: %v", err)
+		}
+	})
+	t.Run("sanitizes non-equation TeX and wide table width", func(t *testing.T) {
+		raw := `{"title":"ML","sections":[{"title":"Metrics","blocks":[{"width":"column","type":"table","headers":["Problem","Metric","Formula"],"rows":[["Classification","Precision","Precision = \\frac{TP}{TP+FP}"],["Accuracy","Accuracy","\\frac{\\text{correct predictions}}{N}"]]},{"width":"column","type":"equation","text":"\\frac{1}{N}"}]}]}`
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": raw}}}})
+		}))
+		defer server.Close()
+		got, err := testService(t).generate(context.Background(), Provider{BaseURL: server.URL + "/v1", Model: "test"}, "", "ml", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, "TP / (TP+FP)") || !strings.Contains(got, "correct predictions / N") {
+			t.Fatalf("table TeX not sanitized: %s", got)
+		}
+		if !strings.Contains(got, `"width": "full"`) {
+			t.Fatalf("3-column table width not normalized to full: %s", got)
+		}
+		if !strings.Contains(got, `\\frac{1}{N}`) {
+			t.Fatalf("equation block TeX should be preserved: %s", got)
+		}
+	})
+	t.Run("strips fences, inline markdown, and normalizes equation underscores and diagram/chart", func(t *testing.T) {
+		raw := "```json\n" + `{"title":"Test","sections":[{"title":"S1","blocks":[{"type":"paragraph","text":"Use **training** and ` + "`validation`" + ` sets."},{"type":"equation","text":"CV\\_score = R\\_emp(f)"},{"type":"diagram","direction":"right","nodes":[{"id":"a","label":"Start","shape":"RECT"},{"id":"b","label":"End","shape":"box"}],"edges":[{"source":"a","target":"b","label":"next"}]},{"type":"chart","kind":"histogram","title":"Dist","xLabel":"X","yLabel":"Y","points":[{"label":"A","x":1,"y":2}]}]}]}` + "\n```"
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": raw}}}})
+		}))
+		defer server.Close()
+		got, err := testService(t).generate(context.Background(), Provider{BaseURL: server.URL + "/v1", Model: "test"}, "", "test", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(got, "**") || strings.Contains(got, "`") {
+			t.Fatalf("inline markdown not stripped: %s", got)
+		}
+		if !strings.Contains(got, `CV_{\\text{score}} = R_{\\text{emp}}(f)`) {
+			t.Fatalf("equation escaped underscores not cleaned: %s", got)
+		}
+		if !strings.Contains(got, `"direction": "RIGHT"`) || !strings.Contains(got, `"shape": "box"`) || !strings.Contains(got, `"kind": "bar"`) {
+			t.Fatalf("diagram/chart enums not normalized: %s", got)
+		}
+	})
 	for _, tc := range []struct {
 		name                  string
 		status                int

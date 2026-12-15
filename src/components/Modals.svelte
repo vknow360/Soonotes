@@ -38,10 +38,18 @@
   let { modal = $bindable(), settingsSaving = $bindable(false), project, provider = $bindable(), apiKey = $bindable(), topic = $bindable(), instructions = $bindable(), jsonDraft = $bindable(), generating, error, copied, onClose, onCopy, onReplace, onSaveInstructions, onGenerate, onCancelGenerate, onStatus, onFail, } = $props();
   /** @type {Provider} */
   let providerDraft = $state(untrack(() => ({ ...provider })));
+  let appVersion = $state('0.1.0');
+  let checkingUpdate = $state(false);
+  let installingUpdate = $state(false);
+  /** @type {{ currentVersion: string; latestVersion: string; updateAvailable: boolean; downloadUrl: string; assetName: string; statusMessage: string } | null} */
+  let updateInfo = $state(null);
   $effect(() => {
       if (modal === 'settings') {
           providerDraft = untrack(() => ({ ...$state.snapshot(provider) }));
           apiKey = '';
+          if (isDesktop()) {
+              backend.version().then(v => { if (v) appVersion = v; }).catch(() => {});
+          }
       }
   });
   let hasSavedKey = $derived(provider.hasKey && providerDraft.baseURL.trim().replace(/\/+$/, '') === provider.baseURL.trim().replace(/\/+$/, ''));
@@ -194,9 +202,44 @@
           </label>
           <div class="modal-footer">
             <span>No automatic paid retries.</span>
-            <button type="submit" class="primary" disabled={settingsSaving}>{settingsSaving ? 'Saving…' : 'Save connection'}</button>
+            <button type="submit" class="primary" disabled={settingsSaving || installingUpdate}>{settingsSaving ? 'Saving…' : 'Save connection'}</button>
           </div>
         </form>
+        <div class="modal-footer" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
+          <span>{updateInfo ? updateInfo.statusMessage : `Soonotes v${appVersion}`}</span>
+          <div style="display: flex; gap: 8px;">
+            <button
+              type="button"
+              disabled={checkingUpdate || installingUpdate}
+              onclick={async () => {
+                checkingUpdate = true;
+                try {
+                  updateInfo = await backend.checkForUpdate();
+                } catch (err) {
+                  onFail(err);
+                } finally { checkingUpdate = false; }
+              }}
+            >{checkingUpdate ? 'Checking…' : 'Check for updates'}</button>
+            {#if updateInfo?.updateAvailable}
+              <button
+                type="button"
+                class="primary"
+                disabled={installingUpdate}
+                onclick={async () => {
+                  if (!updateInfo) return;
+                  installingUpdate = true;
+                  try {
+                    await backend.installUpdate(updateInfo.downloadUrl, updateInfo.assetName);
+                    onStatus('Update installed, restarting Soonotes…');
+                    await backend.restartApp();
+                  } catch (err) {
+                    onFail(err);
+                  } finally { installingUpdate = false; }
+                }}
+              >{installingUpdate ? 'Installing…' : `Install v${updateInfo.latestVersion}`}</button>
+            {/if}
+          </div>
+        </div>
       {/if}
 
       {#if modal === 'generate'}

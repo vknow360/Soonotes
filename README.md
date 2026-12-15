@@ -19,11 +19,23 @@
 
 ## 📖 Overview
 
-**Soonotes** is a lightweight, offline-capable Windows desktop app that turns structured JSON or AI-generated outlines into clean, handwritten-style A4 landscape study sheets.
+**Soonotes** is a lightweight, offline-capable Windows desktop app that turns pasted notes, lecture PDF text, structured JSON, or AI-generated outlines into clean, handwritten-style A4 landscape study sheets.
 
 Instead of wrestling with page breaks, diagram alignment, or math formatting in a word processor, Soonotes automatically lays out text, lists, worked steps, callouts, repeating-header tables, node-edge diagrams, charts, and TeX equations onto crisp A4 pages—ready to preview live and export as selectable-text PDFs or 300-DPI-equivalent PNGs.
 
 ---
+
+## Studying with Soonotes
+
+- **Import → Paste notes** formats ordinary text or Markdown locally, preserving your words. Preview and edit blocks before adding a section or starting a new project.
+- **Import → PDF** reads selectable text locally. Choose up to 50 pages, correct extracted text, and import it with filename/page references. Scans, image extraction and password-protected PDFs are unsupported. PDF files are limited to 25 MB.
+- **Explain simply** and **Add an example** work on the selected block using your configured AI provider. Review and edit suggestions before adding them. Changed targets require a fresh suggestion.
+- **Organize with AI** is optional in the import dialog. Imported content is sent only when you request AI processing. AI actions require the Windows app and are limited to 50,000 characters including study instructions.
+- **My notes** attaches personal notes and open/resolved doubts to a block. The outline lists open doubts. Annotations are saved and recovered with the project, and move with their block.
+- **Export → Include personal notes and doubts** prints annotations when checked; it is off by default. Source references remain visible and identify the supplied material.
+- Imported source text is stored in the project; the original PDF is not required after import. Projects remain limited to 5 MB.
+
+The project is unreleased: the current schema stays at version 1, with no migration support for earlier development files.
 
 ## ✨ Key Capabilities
 

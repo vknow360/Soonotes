@@ -1,0 +1,111 @@
+import { test, expect } from '@playwright/test';
+import { jsPDF } from 'jspdf';
+import example from '../../examples/network.soonotes.json' with { type: 'json' };
+
+test('paste, edit preview, annotate, resolve, undo and recover without AI', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('Section title').fill('Class material');
+  await page.getByLabel('Paste your notes').fill('# New concept\n\nMy original explanation.');
+  await page.getByRole('button', { name: 'Preview formatting' }).click();
+  await page.getByRole('dialog').getByLabel('Content', { exact: true }).last().fill('My corrected explanation.');
+  await page.getByRole('button', { name: 'Import notes', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.outline-block').last()).toContainText('My corrected explanation.');
+  await page.locator('.outline-block').last().click();
+  await page.getByLabel('Annotation type').selectOption('doubt');
+  await page.getByLabel('Your thought or question').fill('Why does this work?');
+  await page.getByRole('button', { name: 'Add annotation' }).click();
+  await expect(page.locator('.open-doubts summary')).toHaveText('Open doubts (1)');
+  await page.getByRole('button', { name: 'Mark resolved' }).click();
+  await expect(page.locator('.open-doubts summary')).toHaveText('Open doubts (0)');
+  await page.getByTitle('Undo', { exact: true }).click();
+  await expect(page.locator('.open-doubts summary')).toHaveText('Open doubts (1)');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('soonotes-recovery'))).toContain('Why does this work?');
+  await page.reload();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(page.locator('.open-doubts summary')).toHaveText('Open doubts (1)');
+  await page.locator('.outline-block').last().click();
+  await page.getByTitle('Delete block', { exact: true }).click();
+  await expect(page.locator('.open-doubts summary')).toHaveText('Open doubts (0)');
+  await page.getByTitle('Undo', { exact: true }).click();
+  await expect(page.locator('.open-doubts summary')).toHaveText('Open doubts (1)');
+  expect(errors).toEqual([]);
+});
+
+test('PDF import keeps page references and rejects blank selected pages', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const pdf = new jsPDF(); pdf.text('Lecture concept on page one.', 20, 20); pdf.addPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await page.getByLabel('Lecture PDF').setInputFiles({ name: 'lecture.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf.output('arraybuffer')) });
+  await page.getByRole('button', { name: 'Extract selected pages' }).click();
+  await expect(page.getByText('Page 2 has no selectable text.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Preview formatting' }).click();
+  await expect(page.getByRole('alert').first()).toContainText('Pages 2 have no text');
+  await page.getByLabel('Pages to import').fill('1');
+  await page.getByRole('button', { name: 'Extract selected pages' }).click();
+  await expect(page.getByLabel('Page 1 — review extracted text')).toHaveValue(/Lecture concept/);
+  await page.getByRole('button', { name: 'Preview formatting' }).click();
+  await page.getByRole('button', { name: 'Import notes', exact: true }).click();
+  await expect(page.locator('.source-reference summary')).toContainText('lecture.pdf, page 1');
+  await page.locator('.source-reference summary').click();
+  await expect(page.locator('.source-reference pre')).toContainText('Lecture concept');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('soonotes-recovery'))).toContain('lecture.pdf');
+  await page.reload();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await page.locator('.outline-block').last().click();
+  await expect(page.locator('.source-reference summary')).toContainText('lecture.pdf, page 1');
+  expect(errors).toEqual([]);
+});
+
+test('annotations export only when requested, with source labels and no AI warning', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async p => {
+    const { renderProject } = await import('/src/render.js');
+    const { exportPDF, pagePNG } = await import('/src/export.js');
+    p.sources = [{ id: 'source', filename: 'lecture.pdf', pages: [{ number: 7, text: 'Source text' }] }];
+    const b = p.sections[0].blocks[0];
+    b.aiGenerated = true; b.sourceRefs = [{ sourceId: 'source', pages: [7] }];
+    b.annotations = [{ id: 'note', kind: 'note', status: 'open', text: 'Private thought' }];
+    const normal = await renderProject(p), annotated = await renderProject(p, true);
+    const pdf = await exportPDF(annotated.pages, false, () => {});
+    const png = await pagePNG(annotated.pages[0]);
+    return { normal: normal.pages.map(p => p.svg).join(''), annotated: annotated.pages.map(p => p.svg).join(''), issues: annotated.issues, pdfBytes: pdf.bytes.length, pngBytes: png.length };
+  }, example);
+  expect(result.issues).toEqual([]);
+  expect(result.normal).not.toContain('Private thought');
+  expect(result.normal).not.toContain('AI-generated');
+  expect(result.normal).toContain('lecture.pdf');
+  expect(result.annotated).toContain('Private thought');
+  expect(result.pdfBytes).toBeGreaterThan(1000);
+  expect(result.pngBytes).toBeGreaterThan(1000);
+});
+
+test('PDF errors and cancellation leave existing notes unchanged', async ({ page }) => {
+  await page.goto('/');
+  const count = await page.locator('.outline-block').count();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await page.getByLabel('Lecture PDF').setInputFiles({ name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('Not a PDF') });
+  await expect(page.getByRole('alert')).toContainText('Could not read this PDF');
+  const protectedPDF = new jsPDF({ encryption: { userPassword: 'student', ownerPassword: 'teacher', userPermissions: ['print'] } });
+  protectedPDF.text('Protected notes', 20, 20);
+  await page.getByLabel('Lecture PDF').setInputFiles({ name: 'protected.pdf', mimeType: 'application/pdf', buffer: Buffer.from(protectedPDF.output('arraybuffer')) });
+  await expect(page.getByRole('alert')).toContainText('Password-protected');
+  await page.getByRole('button', { name: 'Close import' }).click();
+  expect(await page.locator('.outline-block').count()).toBe(count);
+  const failures = await page.evaluate(async () => {
+    const { openPDF } = await import('/src/pdf-import.js');
+    const { extractPages } = await import('/src/pdf-import.js');
+    const oversized = await openPDF({ size: 26 * 1024 * 1024 }).then(() => '', e => e.message);
+    const cancelled = await openPDF(new File(['abc'], 'notes.pdf'), AbortSignal.abort()).then(() => '', e => e.name);
+    const cancelledExtraction = await extractPages({}, [1], AbortSignal.abort()).then(() => '', e => e.name);
+    return { oversized, cancelled, cancelledExtraction };
+  });
+  expect(failures.oversized).toContain('25 MB');
+  expect(failures.cancelled).toBe('AbortError');
+  expect(failures.cancelledExtraction).toBe('AbortError');
+});

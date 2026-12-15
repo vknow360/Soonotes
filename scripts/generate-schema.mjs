@@ -5,9 +5,15 @@ const color = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };
 const array = (items, minItems = 0, maxItems = 1000) => ({ type: 'array', items, minItems, maxItems });
 const obj = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false });
 const base = { id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,80}$' }, width: { enum: ['column', 'full'] } };
-const block = (type, props) => obj({ ...base, type: { const: type }, ...props });
+const annotation = obj({ id: base.id, kind: { enum: ['note', 'doubt'] }, text,
+  status: { enum: ['open', 'resolved'] } });
+const reference = obj({ sourceId: base.id, pages: array({ type: 'integer', minimum: 1 }, 1, 50) });
+const block = (type, props) => obj({ ...base, type: { const: type }, ...props,
+  aiGenerated: { type: 'boolean' }, sourceRefs: array(reference, 0, 50), annotations: array(annotation, 0, 200)
+}, [...Object.keys(base), 'type', ...Object.keys(props)]);
 const blocks = [
-  ...['paragraph', 'heading', 'equation'].map(type => block(type, { text })),
+  block('paragraph', { text: str }),
+  ...['heading', 'equation'].map(type => block(type, { text })),
   block('list', { ordered: { type: 'boolean' }, items: array(text, 1) }),
   block('steps', { items: array(text, 1) }),
   block('callout', { kind: { enum: ['tip', 'mnemonic', 'warning', 'key'] }, title: text, text }),
@@ -23,6 +29,8 @@ const blocks = [
 const schema = { $schema: 'http://json-schema.org/draft-07/schema#', $id: 'https://soonotes.local/project.schema.json',
   ...obj({ schemaVersion: { const: 1 }, title: { ...text, maxLength: 300 }, instructions: str,
     style: obj({ fontSize: { type: 'number', minimum: 13, maximum: 23 }, ink: color, highlight: color, accent: color, fontFamily: { enum: ['Kalam', 'Patrick Hand', 'Architects Daughter', 'Indie Flower'] } }, ['fontSize', 'ink', 'highlight', 'accent']),
-    sections: array(obj({ id: base.id, title: text, blocks: array({ oneOf: blocks }, 1, 500) }), 1, 100) }) };
+    sources: array(obj({ id: base.id, filename: { ...text, maxLength: 300 }, pages: array(obj({ number: { type: 'integer', minimum: 1 }, text: str }), 1, 50) }), 0, 100),
+    sections: array(obj({ id: base.id, title: text, blocks: array({ oneOf: blocks }, 1, 500) }), 1, 100)
+  }, ['schemaVersion', 'title', 'instructions', 'style', 'sections']) };
 mkdirSync('contract', { recursive: true });
 writeFileSync('contract/project.schema.json', JSON.stringify(schema, null, 2) + '\n');

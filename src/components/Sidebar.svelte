@@ -48,6 +48,12 @@
   </div>
   <div class="left-scroll">
     {#if sidebar === 'outline'}
+      <details class="open-doubts">
+        <summary>Open doubts ({project.sections.flatMap(s => s.blocks).flatMap(b => b.annotations ?? []).filter(n => n.kind === 'doubt' && n.status === 'open').length})</summary>
+        {#each project.sections as section}{#each section.blocks as b}{#each b.annotations ?? [] as note}
+          {#if note.kind === 'doubt' && note.status === 'open'}<button onclick={() => onSelectBlock(b.id, true)}>{note.text}</button>{/if}
+        {/each}{/each}{/each}
+      </details>
       <div class="eyebrow">YOUR NOTEBOOK <span>{project.sections.length} sections</span></div>
       {#each project.sections as s, si (s.id)}
         <div class="outline-section">
@@ -91,7 +97,7 @@
               </span>
               <span>
                 {'text' in b ? (b.type === 'callout' ? b.title : b.text) : b.type === 'chart' ? b.title : blockNames[b.type]}
-                <small>{blockNames[b.type]}</small>
+                <small>{blockNames[b.type]}{b.annotations?.length ? ` · ${b.annotations.length} annotations` : ''}</small>
               </span>
             </button>
           {/each}

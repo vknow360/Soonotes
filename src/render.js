@@ -1,3 +1,4 @@
+import { decoratedProject } from './study.js';
 /**
  * @typedef {import("elkjs/lib/elk-api").ElkNode} ElkNode
  */
@@ -43,6 +44,28 @@ const math = mathjax.document("", {
     InputJax: new TeX({ packages: ["base", "ams"], maxBuffer: 20000 }),
     OutputJax: new SVG({ fontCache: "none" }),
 });
+const GLYPH_REPLACEMENTS = /** @type {const} */ ([
+    [/[\u2010-\u2014\u2212]/g, "-"],
+    [/[\u2018\u2019]/g, "'"],
+    [/[\u201c\u201d]/g, '"'],
+    [/\u2026/g, "..."],
+    [/\u2192/g, "->"],
+    [/\u2190/g, "<-"],
+    [/\u2194/g, "<->"],
+    [/\u2264/g, "<="],
+    [/\u2265/g, ">="],
+    [/\u2260/g, "!="],
+]);
+/**
+ * Normalize Unicode punctuation/arrows missing from bundled handwriting fonts.
+ * @param {string} s
+ */
+function cleanText(s) {
+    let out = s;
+    for (const [pattern, replacement] of GLYPH_REPLACEMENTS)
+        out = out.replace(pattern, replacement);
+    return out;
+}
 export const esc = /**
  * @param {string} s
  */
@@ -65,7 +88,7 @@ function createRenderer(activeFontFamily) {
      * @param {number} size
      * @param {string} color
      */
-    (text, x, y, size, color, anchor = "start") => `<text x="${x}" y="${y}" font-family="${esc(activeFontFamily)}" font-size="${size}" fill="${color}" text-anchor="${anchor}" xml:space="preserve">${esc(text)}</text>`;
+    (text, x, y, size, color, anchor = "start") => `<text x="${x}" y="${y}" font-family="${esc(activeFontFamily)}" font-size="${size}" fill="${color}" text-anchor="${anchor}" xml:space="preserve">${esc(cleanText(text))}</text>`;
     /** @type {CanvasRenderingContext2D} */
     let context;
     const widthCache = /** @type {Map<string, number>} */
@@ -75,12 +98,13 @@ function createRenderer(activeFontFamily) {
      * @param {number} size
      */
     function measure(text, size) {
-        const key = `${activeFontFamily}:${size}:${text}`;
+        const normalized = cleanText(text);
+        const key = `${activeFontFamily}:${size}:${normalized}`;
         if (widthCache.has(key))
             return widthCache.get(key);
         context ??= document.createElement("canvas").getContext("2d");
         context.font = `${size}px "${activeFontFamily}"`;
-        const w = context.measureText(text).width;
+        const w = context.measureText(normalized).width;
         if (widthCache.size > 12000)
             widthCache.clear();
         widthCache.set(key, w);
@@ -95,7 +119,7 @@ function createRenderer(activeFontFamily) {
     function wrap(text, width, size) {
         /** @type {string[]} */
         const lines = [];
-        for (const paragraph of text.split("\n")) {
+        for (const paragraph of cleanText(text).split("\n")) {
             let line = "";
             for (const word of paragraph.split(/\s+/).filter(Boolean)) {
                 if (line && measure(line + " " + word, size) > width) {
@@ -177,11 +201,13 @@ function createRenderer(activeFontFamily) {
     async function diagram(b, w, s) {
         const sizes = new Map(b.nodes.map((n) => {
             const label = wrap(n.label, 155, s.fontSize);
+            const textW = Math.max(0, ...label.map((line) => measure(line, s.fontSize)));
+            const width = Math.max(105, Math.min(185, Math.ceil(textW + (n.shape === "diamond" ? 44 : 28))));
             return [
                 n.id,
                 {
                     label,
-                    width: 185,
+                    width,
                     height: Math.max(70, label.length * s.fontSize * 1.5 + 30) +
                         (n.shape === "diamond" ? 30 : 0),
                 },
@@ -388,8 +414,10 @@ function createRenderer(activeFontFamily) {
                     ...head.map((f) => ({ ...f, keepNext: true })),
                     ...lines(b.text, w - 24, s),
                 ];
+                const keepShort = fragments.length <= 6;
                 fragments = fragments.map((f, i) => ({
                     ...f,
+                    keepNext: f.keepNext || (keepShort && i < fragments.length - 1),
                     svg: `<rect width="${w}" height="${f.height + 1}" fill="${b.kind === "warning" ? "#fff0ee" : "#fff8e7"}"/><path d="M0 0V${f.height + 1}" stroke="${s.accent}" stroke-width="3"/><g transform="translate(12 0)">${f.svg}</g>`,
                 }));
                 break;
@@ -556,6 +584,12 @@ function createRenderer(activeFontFamily) {
                 blockIndex++;
                 try {
                     const { fragments } = await compileBlock(b, w, p.style);
+                    const nextBlockHeight = async () => {
+                        const next = section.blocks[bi + 1];
+                        if (!next || next.width !== b.width)
+                            return 0;
+                        return (await compileBlock(next, w, p.style)).fragments[0]?.height || 0;
+                    };
                     if (bi === 0) {
                         const headingLines = wrap(section.title, w - 18, p.style.fontSize + 4);
                         const hh = headingLines.length * (p.style.fontSize + 13) + 10;
@@ -563,22 +597,15 @@ function createRenderer(activeFontFamily) {
                             .map((t, i) => `<rect x="-3" y="${i * (p.style.fontSize + 13)}" width="${Math.min(w, measure(t, p.style.fontSize + 4) + 14)}" height="${p.style.fontSize + 11}" rx="4" fill="${p.style.highlight}"/>${textSVG(t, 4, (i + 1) * (p.style.fontSize + 13) - 7, p.style.fontSize + 4, p.style.ink)}`)
                             .join("");
                         const first = fragments[0];
-                        place({ height: hh, svg: hs }, full, b.id, (first?.height || 0) +
-                            (first?.keepNext ? fragments[1]?.height || 0 : 0));
+                        let reserve = first?.height || 0;
+                        if (first?.keepNext)
+                            reserve += fragments[1]?.height ?? await nextBlockHeight();
+                        place({ height: hh, svg: hs }, full, b.id, reserve);
                     }
                     for (let i = 0; i < fragments.length; i++) {
                         let reserve = fragments[i].keepNext
-                            ? fragments[i + 1]?.height || 0
+                            ? fragments[i + 1]?.height ?? await nextBlockHeight()
                             : 0;
-                        if (fragments[i].keepNext &&
-                            !fragments[i + 1] &&
-                            section.blocks[bi + 1]) {
-                            const next = section.blocks[bi + 1];
-                            if (next.width === b.width)
-                                reserve =
-                                    (await compileBlock(next, w, p.style)).fragments[0]?.height ||
-                                        0;
-                        }
                         place(fragments[i], full, b.id, reserve);
                     }
                 }
@@ -603,9 +630,9 @@ const renderers = /** @type {Map<string, ReturnType<typeof createRenderer>>} */
  * @param {Project} project
  * @returns {Promise<RenderResult>}
  */
-export function renderProject(project) {
+export function renderProject(project, includeAnnotations = false) {
     const family = project.style.fontFamily ?? "Kalam";
     if (!renderers.has(family))
         renderers.set(family, createRenderer(family));
-    return renderers.get(family)(project);
+    return renderers.get(family)(decoratedProject(project, includeAnnotations));
 }

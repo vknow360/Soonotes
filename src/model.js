@@ -2,7 +2,10 @@ import Ajv from 'ajv';
 import schema from '../contract/project.schema.json';
 export { schema };
 /**
- * @typedef {{ id: string; width: 'column' | 'full' }} Base
+ * @typedef {{id: string; kind: 'note' | 'doubt'; text: string; status: 'open' | 'resolved'}} Annotation
+ * @typedef {{sourceId: string; pages: number[]}} SourceRef
+ * @typedef {{id: string; filename: string; pages: {number: number; text: string}[]}} Source
+ * @typedef {{ id: string; width: 'column' | 'full'; aiGenerated?: boolean; sourceRefs?: SourceRef[]; annotations?: Annotation[] }} Base
  */
 
 /**
@@ -26,7 +29,7 @@ export { schema };
  */
 
 /**
- * @typedef {{ schemaVersion: 1; title: string; instructions: string; style: Style; sections: Section[] }} Project
+ * @typedef {{ schemaVersion: 1; title: string; instructions: string; style: Style; sources?: Source[]; sections: Section[] }} Project
  */
 
 const validate = new Ajv({ allErrors: true, strict: false, strictNumbers: true }).compile(schema);
@@ -35,7 +38,7 @@ const validate = new Ajv({ allErrors: true, strict: false, strictNumbers: true }
  * @returns {Project}
  */
 export function parseProject(raw) {
-    if (raw.length > 5_000_000)
+    if (new TextEncoder().encode(raw).length > 5_000_000)
         throw new Error('Project exceeds the 5 MB input limit.');
     /** @type {unknown} */
     let data;
@@ -59,17 +62,41 @@ export function parseProject(raw) {
      */
     (id) => { if (ids.has(id))
         throw new Error(`Duplicate section/block ID: ${id}`); ids.add(id); };
+    const sources = new Map();
+    for (const source of p.sources ?? []) {
+        unique(source.id);
+        if (new Set(source.pages.map(page => page.number)).size !== source.pages.length) throw new Error('Duplicate source page');
+        sources.set(source.id, new Set(source.pages.map(page => page.number)));
+    }
     for (const s of p.sections) {
         unique(s.id);
         for (const b of s.blocks) {
             unique(b.id);
+            for (const note of b.annotations ?? []) unique(note.id);
+            for (const ref of b.sourceRefs ?? []) {
+                if (!sources.has(ref.sourceId) || ref.pages.some(page => !sources.get(ref.sourceId).has(page))) throw new Error('Missing source page');
+            }
             validateBlockSemantics(b);
         }
     }
     return p;
 }
 export const id = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-export const externalPrompt = `Create study notes as a single JSON object matching the schema below. No Markdown fences. Use plain text, supported block types, unique IDs, and short diagram labels. Never include HTML, SVG, scripts, or coordinates. Use column width for prose and full width for wide visuals. Keep explanations concise, accurate, and exam useful. Preserve the requested language (English or Latin-script Hinglish).\n\n${JSON.stringify(schema, null, 2)}`;
+function compactPromptSchema(rawSchema) {
+  const copy = JSON.parse(JSON.stringify(rawSchema));
+  const oneOf = copy?.properties?.sections?.items?.properties?.blocks?.items?.oneOf;
+  if (Array.isArray(oneOf)) {
+    for (const variant of oneOf) {
+      if (variant?.properties) {
+        delete variant.properties.annotations;
+        delete variant.properties.sourceRefs;
+        delete variant.properties.aiGenerated;
+      }
+    }
+  }
+  return copy;
+}
+export const externalPrompt = `Create deep, self-contained study notes as a single JSON object matching the schema below for a student learning the material for the first time—NOT a brief revision sheet or outline. When the topic is a syllabus unit or lists multiple subtopics, give EVERY subtopic thorough, dedicated coverage across one or more full sections. For each major section, teach from first principles (what it is, why it matters, how it works step by step in full paragraphs) AND include at least one concrete worked example (with illustrative numbers or step-by-step scenario), named methods/algorithms, key equations (defining every variable), comparison tables, and common pitfalls. No Markdown fences, and NO Markdown formatting (**, *, \`) inside any text, title, or list item—use plain text only. Use LaTeX/TeX ONLY inside equation blocks (wrap multi-word labels in \\text{...} and use subscripts like R_{\\text{emp}} instead of \\_); NEVER put TeX commands like \\frac, \\sum, or \\hat{y} inside paragraph, list, steps, callout, or table text—write plain readable text there or use a separate equation block. Use plain ASCII punctuation (-, ->, <=, >=), supported block types, unique IDs, and short diagram node labels (1-4 words). Only use diagrams for true sequential flows, pipelines, or branching hierarchies—never connect parallel categories with arrows. For callout blocks, kind must be one of: tip, mnemonic, warning, key. Never include HTML, SVG, scripts, or coordinates. Use column width for prose, lists, steps, callouts, equations, charts, and compact 2-column tables; reserve full width for wide tables (3+ columns) and diagrams. Avoid redundant heading blocks when the section title already describes it. Keep diagrams to at most 7 nodes (RIGHT for 3-5 step flows, DOWN for longer branching flows). Keep explanations clear, accurate, and exam useful. Preserve the requested language (English or Latin-script Hinglish).\n\n${JSON.stringify(compactPromptSchema(schema))}`;
 /**
  * @param {Block['type']} type
  * @returns {Block}

@@ -49,6 +49,25 @@ func validateProject(raw []byte) error {
 		ids[id] = true
 		return nil
 	}
+	sources := map[string]map[float64]bool{}
+	if values, ok := root["sources"].([]any); ok {
+		for _, value := range values {
+			source := value.(map[string]any)
+			id := source["id"].(string)
+			if err := unique(id); err != nil {
+				return err
+			}
+			pages := map[float64]bool{}
+			for _, value := range source["pages"].([]any) {
+				page := value.(map[string]any)["number"].(float64)
+				if pages[page] {
+					return errors.New("Duplicate source page")
+				}
+				pages[page] = true
+			}
+			sources[id] = pages
+		}
+	}
 	for _, item := range root["sections"].([]any) {
 		s := item.(map[string]any)
 		if err := unique(s["id"].(string)); err != nil {
@@ -59,6 +78,23 @@ func validateProject(raw []byte) error {
 			id := b["id"].(string)
 			if err := unique(id); err != nil {
 				return err
+			}
+			if notes, ok := b["annotations"].([]any); ok {
+				for _, value := range notes {
+					if err := unique(value.(map[string]any)["id"].(string)); err != nil {
+						return err
+					}
+				}
+			}
+			if refs, ok := b["sourceRefs"].([]any); ok {
+				for _, value := range refs {
+					ref := value.(map[string]any)
+					for _, page := range ref["pages"].([]any) {
+						if !sources[ref["sourceId"].(string)][page.(float64)] {
+							return errors.New("Missing source page")
+						}
+					}
+				}
 			}
 			switch b["type"] {
 			case "table":
